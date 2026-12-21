@@ -454,3 +454,210 @@ fn a_bpchar_scalar_prepared_once_compares_as_one_read_per_row() {
         },
     );
 }
+
+/// `starts_with` and the sort words of 200 rows, row by row as a model
+/// says: a NULL leaves the rows, a value not in place goes to the rest,
+/// a string is kept by its prefix and its sort word written at its row.
+#[test]
+fn starts_with_and_sort_words_answer_each_selected_row() -> Result<()> {
+    let nrows = 200;
+    let source = Rows::new(nrows);
+    let selected = selected(nrows);
+    let chosen = bits(&selected, nrows);
+    let mut kept = selected.clone();
+    let mut rest = vec![0_u64; kept.len()];
+    text::starts_with(
+        &source,
+        b"ab",
+        &mut RowMask::try_new(nrows, &mut kept)?,
+        &mut RowMask::try_new(nrows, &mut rest)?,
+    )?;
+    let (kept, rest) = (bits(&kept, nrows), bits(&rest, nrows));
+    let view = RowMaskView::try_new(nrows, &selected)?;
+    // The sort word of an ASCII string is below 0, so an unwritten slot
+    // shows. The crate's unit tests judge sort_word itself; this test
+    // judges the rows, the NULLs and the rest of sort_words.
+    const SENTINEL: i64 = 1;
+    let mut words = vec![MaybeUninit::new(SENTINEL); nrows];
+    let mut non_nulls = vec![0_u64; selected.len()];
+    let mut word_rest = vec![0_u64; selected.len()];
+    text::sort_words(
+        &source,
+        view,
+        &mut words,
+        &mut RowMask::try_new(nrows, &mut non_nulls)?,
+        &mut RowMask::try_new(nrows, &mut word_rest)?,
+    )?;
+    let (non_nulls, word_rest) = (bits(&non_nulls, nrows), bits(&word_rest, nrows));
+    for row in 0..nrows {
+        let (keep, other) = match (&source.0[row], chosen[row]) {
+            (_, false) | (None, true) => (false, false),
+            (Some(None), true) => (false, true),
+            (Some(Some(string)), true) => (string.starts_with("ab"), false),
+        };
+        assert_eq!((kept[row], rest[row]), (keep, other), "prefix of row {row}");
+        let present = chosen[row] && source.0[row].is_some();
+        assert_eq!(
+            (non_nulls[row], word_rest[row]),
+            (present, other),
+            "sort word of row {row}"
+        );
+        // SAFETY: every word starts initialized.
+        let word = unsafe { words[row].assume_init() };
+        let expected = match (&source.0[row], chosen[row]) {
+            (Some(Some(string)), true) => text::sort_word(string.as_bytes()),
+            _ => SENTINEL,
+        };
+        assert_eq!(word, expected, "sort word of row {row}");
+    }
+    Ok(())
+}
+
+/// Equality and inequality of two columns of text and of bpchar, row by
+/// row as a model says: a NULL leaves the rows, a value not in place goes
+/// to the rest, two strings are kept by their bytes, a bpchar's without
+/// its trailing spaces.
+#[test]
+fn two_columns_compare_by_their_bytes() -> Result<()> {
+    let values: [&[u8]; 6] = [b"", b" ", b"a", b"a ", b"ab", b"b"];
+    let (mut left, mut right) = (Vec::new(), Vec::new());
+    for a in values {
+        for b in values {
+            left.push(Some(Some(a.to_vec())));
+            right.push(Some(Some(b.to_vec())));
+        }
+    }
+    // NULL and values not in place on either side, and both at once.
+    let a = || Some(Some(b"a".to_vec()));
+    for (l, r) in [
+        (None, a()),
+        (a(), None),
+        (Some(None), a()),
+        (a(), Some(None)),
+        (Some(None), None),
+    ] {
+        left.push(l);
+        right.push(r);
+    }
+    let nrows = left.len();
+    let (left, right) = (Bpchars(left), Bpchars(right));
+    let mut selected = selected(nrows);
+    // Every row of a NULL or a value not in place is selected.
+    for row in nrows - 5..nrows {
+        selected[row / 64] |= 1 << (row % 64);
+    }
+    let chosen = bits(&selected, nrows);
+    for bpchar in [false, true] {
+        for equal in [true, false] {
+            let mut kept = selected.clone();
+            let mut rest = vec![0_u64; kept.len()];
+            text::compare(
+                equal,
+                bpchar,
+                &left,
+                &right,
+                &mut RowMask::try_new(nrows, &mut kept)?,
+                &mut RowMask::try_new(nrows, &mut rest)?,
+            )?;
+            let (kept, rest) = (bits(&kept, nrows), bits(&rest, nrows));
+            let trim = |bytes: &[u8]| -> Vec<u8> {
+                let mut bytes = bytes.to_vec();
+                while bpchar && bytes.last() == Some(&b' ') {
+                    bytes.pop();
+                }
+                bytes
+            };
+            for row in 0..nrows {
+                let expected = match (&left.0[row], &right.0[row]) {
+                    _ if !chosen[row] => (false, false),
+                    (None, _) | (_, None) => (false, false),
+                    (Some(Some(a)), Some(Some(b))) => ((trim(a) == trim(b)) == equal, false),
+                    _ => (false, true),
+                };
+                assert_eq!(
+                    (kept[row], rest[row]),
+                    expected,
+                    "bpchar {bpchar}, equal {equal}, row {row}"
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A substring of no characters is a piece like any other, also of a
+/// value not in place, which goes to the rest; one of a negative length
+/// fails the call at the first row without NULL, even one not in place,
+/// with PostgreSQL's text.
+#[test]
+fn only_a_negative_substring_length_fails() -> Result<()> {
+    let nrows = 200;
+    let source = Rows::new(nrows);
+    let selected = selected(nrows);
+    // The rows left to the rest, or the error.
+    let run = |piece: Piece, rows: &[u64]| -> Result<Vec<bool>> {
+        let mut starts = vec![MaybeUninit::new(-1); nrows];
+        let mut lengths = vec![MaybeUninit::new(-1); nrows];
+        let mut non_nulls = vec![0_u64; rows.len()];
+        let mut rest = vec![0_u64; rows.len()];
+        text::pieces(
+            piece,
+            Chars::Utf8,
+            &source,
+            RowMaskView::try_new(nrows, rows)?,
+            &mut Bounds {
+                starts: &mut starts,
+                lengths: &mut lengths,
+                non_nulls: RowMask::try_new(nrows, &mut non_nulls)?,
+                rest: RowMask::try_new(nrows, &mut rest)?,
+            },
+        )?;
+        Ok(bits(&rest, nrows))
+    };
+    assert_eq!(
+        run(
+            Piece::Substring {
+                start: 1,
+                length: Some(0),
+            },
+            &selected,
+        )?,
+        (0..nrows)
+            .map(|row| row % 5 != 2 && row % 7 != 3 && row % 11 == 5)
+            .collect::<Vec<_>>()
+    );
+    // Row 5 holds a value not in place, and is the only row selected.
+    let mut only_other = vec![0_u64; selected.len()];
+    only_other[0] = 1 << 5;
+    let error = run(
+        Piece::Substring {
+            start: 1,
+            length: Some(-1),
+        },
+        &only_other,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.downcast_ref::<text::TextError>(),
+        Some(&text::TextError::NegativeSubstringLength)
+    );
+    assert_eq!(error.to_string(), "negative substring length not allowed");
+    Ok(())
+}
+
+/// A piece past the searchers made once a pattern is found where its
+/// first byte is: a later byte that matches the rest of the piece is no
+/// match.
+#[test]
+fn a_piece_past_the_searchers_is_found_where_it_begins() {
+    let pattern = b"%a%a%a%a%ab%";
+    let like = Like::parse(pattern).unwrap();
+    for string in [&b"aaaaxbaz"[..], b"aaaaxbab", b"aaaab", b"aaaaab"] {
+        assert_eq!(
+            like.matches(string),
+            like_reference(pattern, string),
+            "{}",
+            String::from_utf8_lossy(string)
+        );
+    }
+}

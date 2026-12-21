@@ -639,6 +639,58 @@ fn extreme_takes_the_later_of_equal_values_of_other_scales() {
     assert_eq!(extreme_of(&column, &[0b10], false, two), (None, vec![0]));
 }
 
+/// The rows of a word that its bulk leaves out are looked up at their
+/// own places: a value not in place past the first word goes to the rest,
+/// and a decimal there counts, also when no row is handed in bulk.
+#[test]
+fn extreme_looks_up_each_word_at_its_own_rows() {
+    let one = Decimal::new(1, 0).unwrap();
+    let mut args = vec![Arg::Null; 128];
+    args[64] = Arg::Other;
+    args[65] = Arg::Decimal(one);
+    let column = Column(args);
+    for max in [false, true] {
+        assert_eq!(
+            extreme_of(&column, &[0, 0b11], max, None),
+            (Some((65, one)), vec![0, 0b1])
+        );
+    }
+}
+
+/// A decimal rounds to the nearest integer, a half away from zero, at
+/// every scale it is read at: a scale divides by its own constant.
+#[test]
+fn round_takes_the_nearest_integer_at_every_scale() {
+    let model = |value: i64, scale: u32| -> i64 {
+        let unit = 10_i128.pow(scale);
+        let value = i128::from(value);
+        let away = if unit > 1 && 2 * (value % unit).abs() >= unit {
+            value.signum()
+        } else {
+            0
+        };
+        (value / unit + away) as i64
+    };
+    for scale in 0..=MAX_READ_SCALE {
+        let half = 10_i64.pow(scale) / 2;
+        for value in [
+            123_456_789_012_345_678,
+            half,
+            half - 1,
+            3 * half,
+            3 * half - 1,
+        ] {
+            for value in [value, -value] {
+                // One and a half units of 18 places is past 18 digits.
+                let Some(decimal) = Decimal::new(value, scale) else {
+                    continue;
+                };
+                assert_eq!(decimal.round(), model(value, scale), "{value} at {scale}");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_sum_of_terms_takes_the_same_in_bulk_and_term_by_term() {
     // At most 99 rows: their decimals at scale 18 add up inside an i128.
