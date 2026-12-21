@@ -1,0 +1,44 @@
+[workspace]
+members = ["crates/relhash", "crates/relspill", "crates/relkernels"]
+resolver = "3"
+
+# Each crate has a version of its own in its manifest: they are released
+# apart, but for a break of relhash, whose types the other two name
+# (CONTRIBUTING.md, "Versions and releases").
+[workspace.package]
+edition = "2024"
+# The least Rust version, which rust-toolchain.toml pins for CI; a user
+# who needs an older one brings the change.
+rust-version = "1.98.1"
+license = "BSD-2-Clause"
+repository = "https://github.com/musivum/relblocks"
+
+[workspace.dependencies]
+anyhow = "1.0.104"
+memchr = "2.8"
+proptest = { version = "1.11", default-features = false, features = ["std"] }
+# Test helpers shared by the repositories of musivum, never published.
+# The lock is their one pin, so no `rev`: `cargo update -p edgecases`
+# moves both. Not submodules, which would pin a second time and make
+# every clone and every job of CI fetch them.
+alloc-count = { git = "https://github.com/musivum/testkit" }
+edgecases = { git = "https://github.com/musivum/testkit" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)", "cfg(kani)", "cfg(count_allocations)"] }
+
+# A path to a panic in a library is a bug to remove, not to rely on:
+# production code says why a value is there instead of unwrapping it.
+# Tests report failures by panicking, which clippy.toml allows there.
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+# The builds of cargo-mutants (.cargo/mutants.toml): the tests' profile
+# without debug information, which a mutant's verdict does not read and
+# every mutant's build and link would write.
+[profile.mutants]
+inherits = "test"
+debug = "none"

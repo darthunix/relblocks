@@ -1,20 +1,22 @@
 [package]
 name = "relkernels"
-version.workspace = true
+# SemVer: before 1.0 a break raises the second number, any other
+# change the third (CONTRIBUTING.md, "Versions and releases").
+version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 description = "The inner loops of a relational engine over batches of rows kept by columns: integers, sets, decimals and strings"
-repository = "https://github.com/musivum/tessera"
+repository.workspace = true
 readme = "README.md"
-# A crate meant for use outside Tessera, whose API a spec may name
-# (CONTRIBUTING.md); it is not published on crates.io for now.
+keywords = ["simd", "database", "vectorized", "query-engine", "kernels"]
+categories = ["database-implementations", "algorithms"]
 publish = true
 
 [dependencies]
 anyhow.workspace = true
 memchr.workspace = true
-relhash.workspace = true
+relhash = { path = "../relhash", version = "0.1.0", default-features = false }
 
 [dev-dependencies]
 proptest.workspace = true
