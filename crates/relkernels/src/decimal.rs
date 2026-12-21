@@ -996,8 +996,8 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use edgecases::{decimal_parts, property};
     use proptest::prelude::*;
-    use tessera_testing::{decimal_parts, property};
 
     use super::*;
 

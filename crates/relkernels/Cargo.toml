@@ -18,7 +18,7 @@ relhash.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
-tessera-testing.workspace = true
+edgecases.workspace = true
 
 [lints]
 workspace = true

@@ -89,9 +89,9 @@ mod proofs;
 #[cfg(test)]
 pub(crate) mod tests {
     use anyhow::Result;
+    use edgecases::{integer, property};
     use proptest::collection::vec;
     use proptest::prelude::*;
-    use tessera_testing::{integer, property};
 
     use super::Divisor;
 

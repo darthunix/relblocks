@@ -9,11 +9,11 @@
 use std::mem::MaybeUninit;
 
 use anyhow::Result;
+use edgecases::{Int, flags, integer, nrows, property, values, words};
 use proptest::prelude::*;
 use relkernels::cast::{int4_to_int8, int8_to_int4};
 use relkernels::ops::ArithmeticError;
 use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView};
-use tessera_testing::{Int, flags, integer, nrows, property, values, words};
 
 /// The same values without bulk storage: every call takes the row path.
 struct RowsOnly<'a, T>(&'a ColumnView<'a, T>);

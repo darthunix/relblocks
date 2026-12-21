@@ -206,9 +206,9 @@ pub(super) fn groups<V: Vectors>(
 #[cfg(not(miri))]
 mod tests {
     use anyhow::Result;
+    use edgecases::{integer, property};
     use proptest::collection::vec;
     use proptest::prelude::*;
-    use tessera_testing::{integer, property};
 
     use super::{combine, combine_nulls, hash, hash_nulls};
     use crate::int32::{Side, hash_combine, murmurhash32};

@@ -496,8 +496,8 @@ mod tests {
     use std::mem::MaybeUninit;
 
     use anyhow::Result;
+    use edgecases::{integer, property};
     use proptest::collection::vec;
-    use tessera_testing::{integer, property};
 
     use super::{div, rem};
     use crate::int32::divisor::tests::{any_divisor, dividends, divisors};

@@ -10,13 +10,13 @@
 use std::mem::MaybeUninit;
 
 use anyhow::{Result, ensure};
+use edgecases::{bounded_sum, decimal_parts, flags, int8_digits, nrows, property};
 use proptest::prelude::*;
 use relkernels::decimal::{
     self, Arg, CompareOp, Decimal, DecimalWord, MAX_READ_SCALE, MAX_SCALE, Op, POWERS, Results,
     SUM_BOUND, Scales, Source, Sum, Term, Terms,
 };
 use relkernels::{RowMask, RowMaskView};
-use tessera_testing::{bounded_sum, decimal_parts, flags, int8_digits, nrows, property};
 
 /// A column of arguments by row.
 #[derive(Clone, Debug)]

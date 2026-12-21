@@ -7,10 +7,10 @@
 #![forbid(unsafe_code)]
 
 use anyhow::Result;
+use edgecases::{Int, edge, flags, integer, nrows, property, values, words};
 use proptest::prelude::*;
 use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView};
 use relkernels::{int32, int64};
-use tessera_testing::{Int, edge, flags, integer, nrows, property, values, words};
 
 const OPS: [int32::CompareOp; 6] = [
     int32::CompareOp::Eq,

@@ -205,9 +205,9 @@ where
 mod tests {
     use crate::ColumnView;
     use anyhow::Result;
+    use edgecases::{edge, property};
     use proptest::collection::vec;
     use proptest::prelude::*;
-    use tessera_testing::{edge, property};
 
     use super::*;
 

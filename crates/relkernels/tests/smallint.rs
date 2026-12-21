@@ -14,10 +14,10 @@
 use std::mem::MaybeUninit;
 
 use anyhow::Result;
+use edgecases::{flags, nrows, property, words};
 use proptest::prelude::*;
 use relkernels::smallint::{self, ArithOp, ArithmeticError};
 use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView};
-use tessera_testing::{flags, nrows, property, words};
 
 const OPS: [ArithOp; 5] = [
     ArithOp::Add,

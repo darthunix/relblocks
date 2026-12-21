@@ -14,11 +14,11 @@ use std::mem::MaybeUninit;
 use std::ops::{Add, Rem, Shl, Sub};
 
 use anyhow::Result;
+use edgecases::{Int, flags, integer, nrows, property, small, values, words};
 use proptest::prelude::*;
 use relkernels::ops::{ArithOp, ArithmeticError};
 use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView};
 use relkernels::{int32, int64};
-use tessera_testing::{Int, flags, integer, nrows, property, small, values, words};
 
 /// One integer width under test: its kernels, its error, and the values its
 /// checks use beyond those shared by both widths.

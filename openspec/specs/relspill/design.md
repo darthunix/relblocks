@@ -1026,8 +1026,6 @@ what it did not make is counted by reading the code it would reach.
   built only for Kani.
 - **`crates/relspill/fuzz/`**: the fuzz targets, a crate out of the
   workspace.
-- **`crates/alloc-count/`**: the allocator that counts each thread's
-  allocations, for the tests alone.
 
 ## Tests
 

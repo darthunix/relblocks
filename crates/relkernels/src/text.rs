@@ -871,7 +871,7 @@ mod tests {
 
     #[test]
     fn sort_words_order_as_the_bytes() {
-        tessera_testing::property(sort_pairs(), |(a, b)| -> Result<(), String> {
+        edgecases::property(sort_pairs(), |(a, b)| -> Result<(), String> {
             if order_by_word(&a, &b) != a.cmp(&b) {
                 return Err(format!("{a:?} and {b:?} out of their order"));
             }

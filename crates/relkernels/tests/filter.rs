@@ -11,10 +11,10 @@ use std::fmt::Display;
 use std::marker::PhantomData;
 
 use anyhow::{Result, ensure};
+use edgecases::{Int, edge, flags, integer, nrows, property, values, words};
 use proptest::prelude::*;
 use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView, WordValues};
 use relkernels::{int32, int64, ops::CompareOp};
-use tessera_testing::{Int, edge, flags, integer, nrows, property, values, words};
 
 const OPS: [CompareOp; 6] = [
     CompareOp::Eq,

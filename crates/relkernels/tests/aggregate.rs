@@ -7,11 +7,11 @@
 #![forbid(unsafe_code)]
 
 use anyhow::Result;
+use edgecases::{Int, flags, integer, nrows, property, values, words};
 use proptest::prelude::*;
 use relkernels::count::count;
 use relkernels::{ColumnReader, ColumnView, RowMaskView};
 use relkernels::{int32, int64};
-use tessera_testing::{Int, flags, integer, nrows, property, values, words};
 
 /// The same values without bulk storage: every call takes the row path.
 struct RowsOnly<'a, T>(ColumnView<'a, T>);

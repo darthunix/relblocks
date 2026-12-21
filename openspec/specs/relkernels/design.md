@@ -142,10 +142,10 @@ the crate does not promise to notice a source that is too short.
   trailing spaces do not count in PostgreSQL, as its text says. The
   words are PostgreSQL's, and a new name would reach into every reader.
 - **A copy of the strategies of the tests.** The tests draw values and
-  masks from `tessera-testing`, a dependency of the tests by its path,
-  which packing leaves out: the packed crate builds alone, and its tests
-  run in the repository. They use nearly all of its 236 lines, and two
-  copies of a strategy would drift apart.
+  masks from `edgecases`, a git dev-dependency from `musivum/testkit`,
+  which packing leaves out: the packed crate builds alone, and its
+  tests run in the repository. They use nearly all of its 236 lines,
+  and two copies of a strategy would drift apart.
 - **Measured bounds in the public API.** The bounds between whole
   words and rows, such as the most keys a word of a set compares all,
   are measured on two machines and move with each new measurement. They

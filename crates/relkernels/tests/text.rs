@@ -14,11 +14,11 @@ use proptest::prelude::*;
 use proptest::sample::select;
 use std::mem::MaybeUninit;
 
+use edgecases::{edge, property};
 use relkernels::text::{
     self, Bounds, Chars, Length, Like, Piece, Strings, Text, char_count, lengths, like,
 };
 use relkernels::{RowMask, RowMaskView};
-use tessera_testing::{edge, property};
 
 /// Rows of strings for the batch functions: a NULL in every seventh, a
 /// value not in place in every eleventh, and strings of `a` and `b`.

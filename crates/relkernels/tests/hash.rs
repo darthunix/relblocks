@@ -7,12 +7,12 @@
 #![forbid(unsafe_code)]
 
 use anyhow::{Result, ensure};
+use edgecases::{Int, flags, integer, nrows, property, values, words};
 use proptest::prelude::*;
 use proptest::sample::select;
 use relkernels::int32::{NullKeys, hash_combine, murmurhash32};
 use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView, WordValues};
 use relkernels::{int32, int64};
-use tessera_testing::{Int, flags, integer, nrows, property, values, words};
 
 /// What an untouched hash slot holds.
 const SENTINEL: u32 = 0x5a5a_5a5a;
