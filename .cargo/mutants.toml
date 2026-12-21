@@ -1,0 +1,260 @@
+# cargo-mutants: which code a mutant may change and how the tests judge
+# it. `make rust-mutants` runs every mutant; CI runs those in the lines a
+# pull request changes, and every one on request, both on arm64 Linux:
+# relkernels' NEON code compiles on any aarch64 (on x86-64 it is cut out
+# by cfg, and its mutants would survive unseen). The AVX2 primitives
+# (simd/avx2.rs) compile on x86-64 alone, so their mutants would survive
+# unseen here: .cargo/mutants-avx2.toml takes them, in a job of their own
+# on x86-64 Linux, and the token of AVX2 too, which has no values off
+# x86-64, and the loops of count and of the int aggregates written for
+# x86-64, which are cut out by cfg here.
+
+# The loom models are not the product. The table's loom models, their
+# memory and the model table (table/loom/) compile only with --cfg loom,
+# which a mutant's build lacks: each of their mutants would survive
+# unseen. So do the proofs by Kani (relhash's table/proofs.rs, every
+# proofs.rs of relspill, and relkernels' reader/proofs.rs,
+# decimal/proofs.rs, text/proofs.rs, int32/divisor/proofs.rs and
+# int64/divisor/proofs.rs), built only under Kani.
+exclude_globs = [
+    "**/loom.rs",
+    "crates/relhash/src/table/loom/**",
+    "crates/relhash/src/table/proofs.rs",
+    "crates/relspill/src/**/proofs.rs",
+    "crates/relspill/src/proofs.rs",
+    "crates/relkernels/src/reader/proofs.rs",
+    "crates/relkernels/src/decimal/proofs.rs",
+    "crates/relkernels/src/int32/divisor/proofs.rs",
+    "crates/relkernels/src/int64/divisor/proofs.rs",
+    "crates/relkernels/src/text/proofs.rs",
+    "crates/relkernels/src/simd/avx2.rs",
+]
+
+# Debug output carries no logic; Display stays, it is the text of an error.
+# The step of the walk over a word's bits (relhash::ones) makes every
+# loop endless when mutated: a timeout each, never a verdict; its own
+# tests check it.
+# The same step written out where the iterator compiles to a longer loop
+# or keeps no state between calls (WordValues::fold and next; the table's
+# resolve_rows, append_rows, append_column_rows, and the keys'
+# normalize_word and WordKeys::load, which those inline): their mutants
+# of the step, their only &= and -.
+# The constructors of the build's counters and of a spill over the loom
+# model's words are compiled only for the model, which judges no mutant.
+# The first word of a batch decides whether cast, count, the int
+# aggregates, arithmetic, comparison and the hashes read whole words of
+# a column's storage or its rows one by one, the filter's first word of
+# several rows decides so for it, and each word for the sets: both give
+# the same results in every slot the kernels promise, and only the time
+# tells them apart. So do a word the whole-word loop refuses
+# (blocks, bulk_passing and the hash's block giving None), a single row
+# it sends to the rows (the comparison's guard), and the int8
+# arithmetic's arms of +, of - and of the division and the remainder by
+# a prepared divisor gone, whose lanes then go one by one through the
+# width's own function. So do the divisor of int4 or int8 not prepared
+# (IntLane::divisor giving None) and the arms of a column divided by a
+# scalar in the int arithmetic's bulk. The mutants of that choice are
+# named by their place, since the same operators elsewhere in these
+# functions matter.
+# Place::reference puts a record's chunk above the bits of its unit, which
+# is below 2^17 and has none there, and Cursor::at a chunk above a byte of
+# 32 bits: | and ^ give one value. resolve_rows adds the rows a call
+# created to the rows inserted before: a row is created once, so the two
+# share no bit and | is ^.
+# decimal::read_with keeps the rows of a word outside its selection and
+# adds the rows it found in it: the two share no bit, so | is ^. So do
+# the folds that set a row's bit as word_values gives the row, once
+# (in_set, the comparison's word, filter_rows, row_passing);
+# KeySet::contains, whose keys strictly increase, so that one at most
+# equals the value; and non_null_lanes, which puts one sum of eight
+# weights below another shifted by 8.
+# More of relkernels' mutants change nothing a caller sees:
+# - Sum::add and Sum::add_many compare two scales after the arm of equal
+#   scales has taken those: > and >= choose alike.
+# - A default method whose body gives None, mutated to give None
+#   (ColumnReader::word_block, Terms::fold_decimals).
+# - in_set's arm of an empty word: word_values gives no row for it.
+# - utf8_length's first test turned to | or ^: an ASCII byte then
+#   falls to the last arm, which answers 1 as the first did, and so
+#   does 0x80, the one byte that ^ lets in.
+# - Piece::bounds' guard of an end below 1, mutated: an end below 1
+#   left to the next arm takes a count below 0, and an end of 1 taken
+#   by the guard a count of 0; neither takes a character.
+# OwnedTable::chunk_is_empty matters only when an append placed no row
+# in an empty chunk, a record larger than a chunk, which OwnedTable::new
+# refuses: false skips an error that never comes.
+# Access::room replaced whole claims the same room in every chunk: the
+# owning table then adds a chunk at each call, to the limit of 2^15
+# chunks, gigabytes that kill the runner before a verdict. The checks
+# inside it keep their mutants.
+# The rest are relhash's, judged by its own tests:
+# - A prefetch hint reads nothing and never faults: a hint gone, or one at
+#   another address (the payload word of gather, the lines of
+#   gather_words, the blocks a filter of counts asks for in ask_word),
+#   changes no answer.
+# - A choice between two ways that give one answer: gather with or without
+#   its prefetch pass; a word of rows probed or resolved whole or row by
+#   row (probe_rows, resolve_rows); a row the whole word did not find,
+#   also when the word was probed with another word's hashes, found by
+#   its own walk; a copy or a zeroing of four words inline or by a call
+#   (copy_words, zero_words); the shape of the loop of a record's tail
+#   words (Layout::tail_words), which the generic one writes alike; the
+#   units of a filter of keys met twice equal to the most the limit
+#   takes, a power of two, kept or taken as the power of two below the
+#   most (twice_within).
+# - An append whose chunk is full goes on over words with no room left
+#   (append_rows, append_column_rows); a link finds no record of its keys
+#   in a chain with no rest (link_counting): the loop ends later, the
+#   answer the same.
+# - A walk of a chain past a long chain's steps saves its place at each
+#   doubling, Brent's method, to stop at a cycle soon; saved at other
+#   steps, or never, the walk stops at the count of the places of the
+#   chunks instead, later, with the same error. The bound of a short walk
+#   checked at every step rather than at its limit (Access::find,
+#   probe_word) stops it at the same count.
+# - The mask of a hash in the Bloom filter keeps fewer bits when two of its
+#   four coincide and | is ^: the filter is built and probed with the
+#   same mask, so it rejects no key added, and lets a few more absent ones
+#   through.
+# - The owning table's blocks not freed leak: no answer changes.
+# - The most records a chunk holds, taken for the bound of a pass's
+#   pieces, with the header added to the chunk's bytes, not taken from
+#   them: the header, 8 bytes, is under a record, so the count and the
+#   bound stay the same (pass.rs).
+# relspill's, judged by its own tests (each place named, since the same
+# operators elsewhere in these functions matter):
+# - Code of a big-endian target alone: on a little-endian one `low` is
+#   0, and its subtraction never runs.
+# - An | between bits that never meet, which ^ gives alike: the
+#   constants of a join's flags, each a bit of its own; a row's place in
+#   a chunk, below 2^17 under the chunk's number; and a reference to a
+#   value, whose byte value_ref documents as below 2^32 under its
+#   chunk's number, as append takes values under 4 GiB.
+# - An arm gone whose fall-through does the same: a lane of no bytes, or
+#   of records' equal values, copied by the arm for 4 bytes a record
+#   into an empty place or the first record's value (pack); a lane of
+#   columns of width 0, read into no bytes (columns::pack); a block left
+#   packed in the scratch region, packed again into the same bytes.
+# - A check another one already makes: an `out` of the codes alone,
+#   refused at the length's lane; a buffer that is empty, which the two
+#   other conditions of a block that fits refuse; a body larger than the
+#   buffer, never empty; a mask's word past its words, which a RowMask
+#   never has; an entry past a page, which no call looks up; a page's
+#   last end at the lists, which the check of an entry's length makes
+#   the same as at its block's largest; a table of no partitions, whose
+#   size finds none to weigh, and whose cursor, which that arm sets to
+#   0, nothing reads, so it goes on as the general arm does.
+# - A window of no NULL read through the loop that takes NULLs: the same
+#   words and flags, more slowly.
+# - Steps that differ only in how they are cut, which no promise fixes:
+#   the counts of the lists read in pages of fewer words, in more steps
+#   (Reader::open); a list without blocks given a range of no bytes in a
+#   finish, the same file. And the code of an event that a refusal
+#   carries in its numbers, which are for people.
+# Like::matches finds an inner piece by a searcher of memmem made once a
+# pattern, or by memchr of its first byte: both give the piece's first
+# place, and only the time tells them apart, so the arm of the searcher
+# gone is named.
+exclude_re = [
+    "<impl [a-z:]*Debug for ",
+    "<impl Iterator for Ones>::next",
+    "replace (&= with [|^]=|- with [+/]) in (<impl Iterator for WordValues<F>>::(fold|next)|resolve_rows|append_rows|append_column_rows|normalize_word|WordKeys<'a>::load)$",
+    "replace (Counters|Spill)<W>::over -> Self with Default::default\\(\\)$",
+    "delete match arm Some\\(Some\\(finder\\)\\) in Like<'p>::matches$",
+    "cast\\.rs:7[23]:[0-9]+: replace (&& with \\|\\||>= with <) in int4_to_int8$",
+    "count\\.rs:40:[0-9]+: replace >= with < in count$",
+    "count\\.rs:(6[89]|7[0-9]|8[01]):[0-9]+: .* in count_bulk$",
+    "int/aggregate\\.rs:74:[0-9]+: replace >= with < in aggregate$",
+    "int/aggregate\\.rs:(11[1-9]|12[0-4]):[0-9]+: .* in aggregate_bulk$",
+    "int/arith\\.rs:21[01]:[0-9]+: replace (&& with \\|\\||>= with <) in run$",
+    "int/arith\\.rs:21[3-5]:[0-9]+: (replace|delete) .* in run$",
+    "replace Operands<'_, T, L, R>::blocks -> Option<.*> with None$",
+    "int/compare\\.rs:55:37: replace && with \\|\\| in run$",
+    "int/compare\\.rs:(5[89]|60):[0-9]+: (replace|delete) .* in run$",
+    "int/compare\\.rs:122:42: (delete ! in bulk|replace match guard .* in bulk)$",
+    "int/compare\\.rs:144:5: replace blocks -> Option<.*> with None$",
+    "int/hash\\.rs:(11[89]|120):[0-9]+: (replace|delete) .* in run$",
+    "int/hash\\.rs:197:5: replace block -> Option<.*> with None$",
+    "int/filter\\.rs:59:17: replace && with \\|\\| in filter_with$",
+    "cast\\.rs:7[4-6]:[0-9]+: (replace|delete) .* in int4_to_int8$",
+    "cast\\.rs:199:[0-9]+: replace (== with !=|\\|\\| with &&) in widen_bulk$",
+    "count\\.rs:4[6-8]:[0-9]+: (replace|delete) .* in count$",
+    "int/aggregate\\.rs:8[0-2]:[0-9]+: (replace|delete) .* in aggregate$",
+    "int/arith\\.rs:302:9: delete match arm .* in bulk$",
+    "int/arith\\.rs:307:[0-9]+: replace (== with !=|\\|\\| with &&) in bulk$",
+    "replace <impl IntLane for i(32|64)>::divisor -> Option<Divisor> with None$",
+    "int/compare\\.rs:57:19: replace == with != in run$",
+    "int/filter\\.rs:5[78]:[0-9]+: (replace|delete) .* in filter_with$",
+    "int/hash\\.rs:159:[0-9]+: replace (== with !=|\\|\\| with &&) in bulk$",
+    "replace bulk_passing -> Option<u64> with None$",
+    "delete match arm \\(ArithOp::((Add|Sub), _|(Div|Mod), Some\\(divisor\\))\\) in <impl IntLane for i64>::arith_block$",
+    "src/set\\.rs:167:[0-9]+: replace (&& with \\|\\||<= with >) in in_set$",
+    "src/set\\.rs:174:[0-9]+: replace (\\|\\| with &&|== with !=|>= with <) in in_set$",
+    "replace \\| with \\^ in (Place::reference|Cursor::at)$",
+    "table/writer\\.rs:(235|283):[0-9]+: replace \\| with \\^ in resolve_rows$",
+    "decimal\\.rs:990:41: replace \\| with \\^ in read_with$",
+    "replace \\| with \\^ in (KeySet<'a, T>::contains|in_set|non_null_lanes|filter_rows|row_passing)$",
+    "int/compare\\.rs:[0-9]+:[0-9]+: replace \\| with \\^ in word$",
+    "decimal\\.rs:(557:33|603:25): replace > with >= in Sum::add(_many)?$",
+    "replace (Terms::fold_decimals -> Option<DecimalWord>|ColumnReader::word_block -> Option<WordBlock<'_, Self::Value>>) with None$",
+    "set\\.rs:[0-9]+:[0-9]+: replace match guard selected == 0 with false in in_set$",
+    "text\\.rs:65:13: replace & with [|^] in utf8_length$",
+    "text\\.rs:550:[0-9]+: replace (match guard end < 1 with false|< with (==|<=)) in Piece::bounds$",
+    "replace OwnedTable::chunk_is_empty -> Result<bool> with Ok\\(false\\)$",
+    "replace Access<'r, R>::room -> Result<\\(usize, usize\\)> with ",
+    "replace (prefetch|<impl Region for RawRegion>::prefetch(_record)?|Access<'r, R>::prefetch_(bucket|record)) with \\(\\)$",
+    "replace ask_word with \\(\\)$",
+    "counts\\.rs:[0-9]+:[0-9]+: replace .* in ask_word$",
+    "counts\\.rs:[0-9]+:[0-9]+: replace > with >= in twice_within$",
+    "table/batch\\.rs:1099:[0-9]+: replace .* in gather$",
+    "table/batch\\.rs:11(54|55|66|68):[0-9]+: replace .* in gather_words$",
+    "table/batch\\.rs:1083:8: delete ! in gather$",
+    "table/batch\\.rs:968:34: replace >= with < in probe_rows$",
+    "table/writer\\.rs:178:38: replace >= with < in resolve_rows$",
+    "table/writer\\.rs:197:26: replace >> with << in resolve_rows$",
+    "table/writer\\.rs:179:34: replace \\* with / in resolve_rows$",
+    "table/record\\.rs:(966|988):10: replace > with >= in (copy|zero)_words$",
+    "replace (Layout::tail_words -> usize with 0|/ with \\* in Layout::tail_words|- with \\+ in Layout::tail_words)$",
+    "table/batch\\.rs:(450|578):18: replace < with > in append_(column_)?rows$",
+    "table/batch\\.rs:898:23: replace && with \\|\\| in link_counting$",
+    "replace (\\* with [+/]|\\*= with [+/]=) in Access<'r, R>::find_long$",
+    "table/record\\.rs:454:22: replace == with != in Access<'r, R>::find$",
+    "table/lanes\\.rs:125:18: replace == with != in probe_word$",
+    "replace \\| with \\^ in place$",
+    "replace <impl Drop for Block>::drop with \\(\\)$",
+    "<impl Token for Avx2>::get( -> Option<Self> with None)?$",
+    "relspill/src/lib\\.rs:198:5: replace low -> usize with 0$",
+    "relspill/src/lib\\.rs:199:11: replace - with [+/] in low$",
+    "relspill/src/join\\.rs:(647:41|672:41|682:40|687:39): replace \\| with \\^ in Join::step$",
+    "relspill/src/columns\\.rs:75:49: replace \\| with \\^ in value_ref$",
+    "relspill/src/spill_columns\\.rs:146:51: replace \\| with \\^ in append_partitioned$",
+    "relspill/src/pack\\.rs:18[45]:17: delete match arm (ZERO|CONSTANT) in pack$",
+    "relspill/src/columns\\.rs:327:13: delete match arm 0 in pack$",
+    "relspill/src/set\\.rs:519:13: delete match arm FROM_SCRATCH \\| FROM_BODY in Writer::write$",
+    "relspill/src/pack\\.rs:124:18: replace < with <= in pack$",
+    "relspill/src/set\\.rs:(542:33|639:25): replace > with >= in Writer::write$",
+    "relspill/src/spill_columns\\.rs:50:5: replace masked -> Result<\\(\\)> with Ok\\(\\(\\)\\)$",
+    "relspill/src/set/reader\\.rs:556:34: replace < with <= in Reader::entry$",
+    "relspill/src/set/reader\\.rs:571:(29: replace \\+ with \\*|44: replace == with !=) in Reader::took_page$",
+    "relspill/src/shared\\.rs:472:(36: replace match guard spill\\.partitions\\(\\) > 0 with true|55: replace > with >=) in Build::take$",
+    "relspill/src/spill_columns\\.rs:572:19: replace & with \\| in window$",
+    "relspill/src/set/reader\\.rs:438:31: replace \\* with \\+ in Reader::open$",
+    "relspill/src/set\\.rs:830:26: replace > with >= in Writer::finish$",
+    "relspill/src/shared\\.rs:785:5: replace event_code -> u32 with [01]$",
+    "relhash/src/table/pass\\.rs:26:45: replace - with \\+$",
+]
+
+# A mutant that makes a loop endless is stopped at three times the
+# baseline's test time.
+timeout_multiplier = 3.0
+
+# The tests of the three crates judge a mutant, not only its own crate's,
+# cargo-mutants' default: a test of relspill or relkernels may catch a
+# mutant of relhash, whose tables they use.
+test_package = ["relhash", "relkernels", "relspill"]
+
+# Cargo.toml's profile of the tests without debug information: a mutant's
+# build takes 14 s for 22 on a CI runner.
+profile = "mutants"
+
+additional_cargo_test_args = ["--locked"]

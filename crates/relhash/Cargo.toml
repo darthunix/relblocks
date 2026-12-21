@@ -1,14 +1,16 @@
 [package]
 name = "relhash"
-version.workspace = true
+# SemVer: before 1.0 a break raises the second number, any other
+# change the third (CONTRIBUTING.md, "Versions and releases").
+version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 description = "A hash table for the joins and the groupings of relational databases, in memory its caller gives"
-repository = "https://github.com/musivum/tessera"
+repository.workspace = true
 readme = "README.md"
-# A crate meant for use outside Tessera, whose API a spec may name
-# (CONTRIBUTING.md); it is not published on crates.io for now.
+keywords = ["hash-table", "database", "join", "aggregation", "query-engine"]
+categories = ["data-structures", "database-implementations"]
 publish = true
 
 [features]
