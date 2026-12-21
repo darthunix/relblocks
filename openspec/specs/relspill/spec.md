@@ -36,18 +36,19 @@ any bytes and the errors.
 
 ### Requirement: A crate of its own
 The spill SHALL be the Rust crate `relspill`, which depends on no crate
-of Tessera except `relhash`. It SHALL build, pass its tests and be
-packaged with `relhash` alone, on targets with 64-bit pointers; on any
-other target it SHALL fail to build, with an error that says why. Its
-documentation SHALL be complete by itself: every public item SHALL say
-what it is for, what it takes and gives, who owns what and for how
-long, and the errors it returns, and the documentation SHALL hold the
-rules, the layouts and the limits of the API.
+of this repository but `relhash`, and on none of Tessera. It SHALL
+build, pass its tests and be packaged with `relhash` alone, on targets
+with 64-bit pointers; on any other target it SHALL fail to build, with
+an error that says why. Its documentation SHALL be complete by itself:
+every public item SHALL say what it is for, what it takes and gives, who
+owns what and for how long, and the errors it returns, and the
+documentation SHALL hold the rules, the layouts and the limits of the
+API.
 
 #### Scenario: The crate packaged alone
 - **WHEN** the crate is packaged with `relhash`, as for publishing
 - **THEN** it builds from the packaged files and the crates they name,
-  and `relhash` is the only one of them from Tessera's workspace
+  and `relhash` is the only one of them from this repository
 - **Verified by:**
   `.github/workflows/ci.yml::cargo publish --dry-run --locked -p relhash
   -p relspill`
@@ -152,8 +153,7 @@ row needs.
 - **THEN** the first row is appended, the call says so, and it returns
   the bytes the second row needs
 - **Verified by:**
-  `crates/relspill/src/spill_columns.rs::rows_go_in_order_until_the_chunk_or_the_values_fill`;
-  `crates/tessera-capi/tests/spill.rs::rows_of_datums_append_to_a_chunk_of_columns`
+  `crates/relspill/src/spill_columns.rs::rows_go_in_order_until_the_chunk_or_the_values_fill`
 
 ### Requirement: The header of a block
 Every block SHALL begin with the header that
@@ -215,14 +215,6 @@ SHALL refuse a block past the bound of its kind as damaged bytes.
   `crates/relspill/src/set.rs::a_block_past_the_bound_of_its_kind_is_refused`;
   `crates/relspill/src/set/reader.rs::a_block_past_the_bound_of_its_kind_is_damaged`;
   `crates/relspill/src/lib.rs::each_kind_of_block_takes_its_own_bound`
-
-#### Scenario: Values longer than a chunk
-- **WHEN** a join that spills keeps values longer than any of its
-  chunks
-- **THEN** each goes to disk in a chunk of values of its own, and reads
-  back by the bound its set gives
-- **Verified by:**
-  `test/sql/join.sql::spec: relspill/Values longer than a chunk`
 
 ### Requirement: A packed chunk of records
 A chunk of records SHALL be stored packed, in the body that
@@ -291,8 +283,7 @@ columns.
 - **THEN** the NULL bit of word `w` lies in lane `w / 64`, and the words
   lie in their lanes
 - **Verified by:**
-  `crates/relspill/src/spill_columns.rs::rows_wider_than_64_words_keep_a_lane_of_null_bits_per_64`;
-  `crates/tessera-capi/tests/table.rs::rows_of_70_words_append_by_partition`
+  `crates/relspill/src/spill_columns.rs::rows_wider_than_64_words_keep_a_lane_of_null_bits_per_64`
 
 #### Scenario: A chunk that is not one of columns
 - **WHEN** a chunk of 8 bytes is made, or a chunk whose magic is not
@@ -326,8 +317,7 @@ an empty value at the end lies, no reference names.
 - **THEN** the word of each such value is a reference to chunk 0 at the
   byte its bytes were copied to
 - **Verified by:**
-  `crates/relspill/src/spill_columns.rs::rows_go_in_order_until_the_chunk_or_the_values_fill`;
-  `crates/tessera-capi/tests/spill.rs::rows_of_datums_append_to_a_chunk_of_columns`
+  `crates/relspill/src/spill_columns.rs::rows_go_in_order_until_the_chunk_or_the_values_fill`
 
 #### Scenario: Values of 4 GiB
 - **WHEN** the bound of an append's values is asked of a chunk of
@@ -818,8 +808,7 @@ give the groups that a grouping in memory gives, at any memory limit.
 - **THEN** the groups and their counts equal those of a grouping in
   memory
 - **Verified by:**
-  `crates/relspill/src/group/tests.rs::rows_through_frozen_tables_give_the_groups_of_one_in_memory`;
-  `crates/tessera-capi/tests/group.rs::a_grouping_s_rows_freeze_and_are_read_by_the_entry_points`
+  `crates/relspill/src/group/tests.rs::rows_through_frozen_tables_give_the_groups_of_one_in_memory`
 
 ### Requirement: The runs of a sort
 The crate SHALL provide a state machine for an external sort,
@@ -837,8 +826,7 @@ again.
 - **THEN** the items are those given, each once, and each is no
   greater than the next
 - **Verified by:**
-  `crates/relspill/src/sort/tests.rs::a_sort_through_its_runs_gives_the_rows_of_one_in_memory`;
-  `crates/tessera-capi/tests/runs.rs::a_sort_spills_its_runs_step_by_step_by_the_entry_points`
+  `crates/relspill/src/sort/tests.rs::a_sort_through_its_runs_gives_the_rows_of_one_in_memory`
 
 #### Scenario: A sort read again
 - **WHEN** the host asks to read the sorted items again from the start
@@ -909,21 +897,21 @@ split.
 
 #### Scenario: A partition taken alone
 - **WHEN** one participant takes a whole partition on disk
-- **THEN** it joins the partition through its join machine, in pieces
-  if it does not fit, and no other participant joins it
+- **THEN** the machine tells that participant alone to join it, and no
+  other participant joins it
 - **Verified by:**
   `crates/relspill/src/shared/tests.rs::the_partitions_on_disk_are_joined_together_alone_or_released`;
-  `crates/relspill/src/loom.rs::participants_take_each_partition_alone_once_and_join_the_rounds`;
-  `test/sql/join.sql::-- spec: relspill/A partition taken alone`
+  `crates/relspill/src/loom.rs::participants_take_each_partition_alone_once_and_join_the_rounds`
 
 ### Requirement: Any bytes, a bounded read
 Whatever bytes a file holds, a read of the crate SHALL return the data
 or an error. It SHALL NOT panic, loop without end, or ask for more than
 its caller allows: one block within the larger of its caller's bounds,
 with its header and the slack of packing, or one page of a list, and
-never more than the file holds. A read SHALL give its caller a chunk
-only of the kind and the shape the caller expects, as "The pair of a
-chunk of columns" says of a chunk of columns. The promise holds for a
+never more than the file holds. A read SHALL give its caller the kind
+of a block in the block's header, and SHALL take no kind to expect: the
+caller checks the kind, and checks a chunk of columns by the calls
+that "The pair of a chunk of columns" names. The promise holds for a
 file that nobody writes while it is read. Bytes damaged into other
 bytes that pass every check read as other data, since a block has no
 checksum.
@@ -942,13 +930,6 @@ checksum.
 - **THEN** no read panics, and none asks for more than its bounds
 - **Verified by:**
   `crates/relspill/fuzz/fuzz_targets/bytes.rs::fuzz_target!`
-
-#### Scenario: Records of another kind
-- **WHEN** a block of another kind is read where the caller expects a
-  chunk of records
-- **THEN** the read is refused as damaged bytes
-- **Verified by:**
-  `test/sql/spill_damage.sql::-- spec: relspill/Records of another kind`
 
 ### Requirement: Errors of two kinds
 An error of the crate, an
@@ -984,9 +965,7 @@ host can report its own reason.
 - **WHEN** a source of chunks cannot give a chunk, or a source of rows
   a value, during an append
 - **THEN** the append fails with a wrong call that names the chunk, or
-  the column and the row, and the host reports its own reason
+  the column and the row
 - **Verified by:**
   `crates/relspill/src/spill_columns.rs::an_append_names_the_rule_it_refuses_by`;
-  `crates/relspill/src/spill_columns.rs::mismatched_shapes_are_refused`;
-  `crates/tessera-capi/tests/spill.rs::rows_of_datums_append_to_a_chunk_of_columns`;
-  `crates/tessera-capi/tests/table.rs::rows_of_70_words_append_by_partition`
+  `crates/relspill/src/spill_columns.rs::mismatched_shapes_are_refused`

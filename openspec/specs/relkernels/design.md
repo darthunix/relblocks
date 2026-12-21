@@ -13,7 +13,8 @@ spec says what the crate promises ([spec.md](spec.md)), and the contract
 what its code must keep ([contract.md](contract.md)). This page says how
 the crate is built and why. How a word is taken whole by vector code is
 told where the code is, in `crates/relkernels/src/simd/mod.rs`, and what
-the kernels give to C in [docs/kernels.md](../../../docs/kernels.md).
+the kernels give to C in
+[docs/kernels.md](https://github.com/musivum/tessera/blob/main/docs/kernels.md).
 
 ## The problem
 
@@ -151,9 +152,15 @@ the crate does not promise to notice a source that is too short.
   are measured on two machines and move with each new measurement. They
   stay inside the crate, hidden where a trait must carry them, so that
   a new measurement is never a break of the API.
-- **Publishing on crates.io**, and with it a promise of a stable API.
-  `publish = true` marks the crate's public API, the surface its rules
-  and checks keep.
+
+## Where the crate comes from
+
+The crate was made in Tessera, batch execution for PostgreSQL
+(https://github.com/musivum/tessera), by its commit `62879347`, from
+the kernels of Tessera's crate `tessera-kernels` that any engine can
+use. This repository keeps the crate's history from that commit on,
+with the hashes of Tessera's commits that its messages cite; what came
+before stays in Tessera's history.
 
 ## Files
 
@@ -176,12 +183,6 @@ the crate does not promise to notice a source that is too short.
 - **`crates/relkernels/src/source.rs`**: the loop over a function of one
   row.
 - **`crates/relkernels/src/simd/`**: the vector code, NEON and AVX2.
-- **`crates/tessera-core/src/lib.rs`**,
-  **`crates/tessera-kernels/src/lib.rs`**: the names exported again.
-- **`crates/tessera-kernels/src/numeric.rs`**,
-  **`crates/tessera-kernels/src/decimal_state.rs`**,
-  **`crates/tessera-kernels/src/error.rs`**: the bytes, the states and
-  the codes that are PostgreSQL's or Tessera's.
 - **`openspec/specs/relkernels/public-api.txt`**: the snapshot of the
   public API, which CI compares.
 
@@ -197,9 +198,11 @@ the crate does not promise to notice a source that is too short.
   `crates/relkernels/src/int32/divisor/proofs.rs`,
   `crates/relkernels/src/int64/divisor/proofs.rs`,
   `crates/relkernels/src/text/proofs.rs`: the proofs by Kani, a model
-  checker, as [docs/kernels.md](../../../docs/kernels.md) tells.
+  checker, as
+  [docs/kernels.md](https://github.com/musivum/tessera/blob/main/docs/kernels.md)
+  tells.
 - CI's job "relkernels alone": the crate's tests as the only package,
   its documentation, its packing, its dependencies and its public API.
-- `tessera-bench --disasm`, over every program and with `--module
-  kernels`: the machine code of Tessera's loops through the crate, which
-  the contract's rule "No cost to Tessera" reads.
+- Tessera's `tessera-bench --disasm`, over every program and with
+  `--module kernels`: the machine code of Tessera's loops through the
+  crate, which the contract's rule "No cost to Tessera" reads.

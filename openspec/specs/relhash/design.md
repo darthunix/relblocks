@@ -20,7 +20,8 @@ to this page, links to. Where this page leans on a rule, it links to
 the source file whose documentation states it. How Tessera's
 nodes use the table, the steps of a shared build, the words of a spill
 and the levels of partitions, and what a call checks, are explained in
-the design of [hash-table](../hash-table/design.md).
+the design of
+[hash-table](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md).
 
 ## Background: keys, hashes, buckets, chains
 
@@ -39,7 +40,8 @@ time. Tessera's key columns fill them in two forms: an `int4`, widened
 to 8 bytes with its sign, and an `int8`. A key of another SQL type
 goes in in one of these two forms, either as its value or as a number
 that stands for it, as [Keys of each SQL
-type](../hash-table/design.md#keys-of-each-sql-type) in the design of
+type](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#keys-of-each-sql-type)
+in the design of
 `hash-table` tells.
 
 A hash table keeps an array of **buckets**. A row goes to the bucket
@@ -172,7 +174,8 @@ x86-64, where they have not been measured yet.
   most as many steps as the table has records, so a chain that loops is
   found. The price is a fixed part of every call, a few hundred
   instructions, and one comparison per step. [Checks and
-  errors](../hash-table/design.md#checks-and-errors) in the design of
+  errors](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#checks-and-errors)
+  in the design of
   `hash-table` explains each check.
 - **Two ways to put a row in** (question 5). A join *appends* rows,
   and equal keys make separate records. A grouping asks to *find or
@@ -386,7 +389,8 @@ the table never leave its chunks: a bucket and the field next of a
 record name only records of the same table. A payload may name memory
 outside the table: Tessera keeps a string in chunks of its own, as
 [Values longer than a
-word](../hash-table/design.md#values-longer-than-a-word) shows.
+word](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#values-longer-than-a-word)
+shows.
 
 A record has a fixed size for the whole table: a short header, a slot
 for each key, then the payload. The documentation of
@@ -858,7 +862,8 @@ own. What they may do at the same time:
 The caller keeps these apart. Tessera uses PostgreSQL's barrier: every
 participant appends, all wait, one makes the index, all wait, every
 participant links, all wait, and then all probe. [A shared
-build](../hash-table/design.md#a-shared-build) in the design of
+build](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#a-shared-build)
+in the design of
 `hash-table` explains these steps.
 
 Only two places of the table are changed by several processes, and
@@ -926,7 +931,8 @@ caller then keeps the records in **partitions**, writes whole chunks of
 some of them to disk, and reads them back once its input is done. When
 it spills, and how it writes a chunk, is the caller's: Tessera's nodes
 do it as [Partitions: a table that
-spills](../hash-table/design.md#partitions-a-table-that-spills) in the
+spills](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#partitions-a-table-that-spills)
+in the
 design of `hash-table` tells. The crate sorts the records into
 partitions.
 
@@ -964,7 +970,8 @@ partitions, so a few levels are enough even for a table far larger
 than the memory. What no split helps is many rows of one key: they
 share the whole hash, and every level puts them in one partition. [A
 partition too large for
-memory](../hash-table/design.md#a-partition-too-large-for-memory) in
+memory](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#a-partition-too-large-for-memory)
+in
 the design of `hash-table` says what Tessera's nodes do then.
 
 A partition is a list of chunks. Each call that works by partition
@@ -1076,7 +1083,8 @@ bound are in the documentation of
 A filter is filled in three ways, for three kinds of table. Whether a
 filter is worth its cost is the caller's to decide: Tessera's join
 decides by its own rows, as [The Bloom filter of the
-keys](../hash-table/design.md#the-bloom-filter-of-the-keys) in the
+keys](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#the-bloom-filter-of-the-keys)
+in the
 design of `hash-table` tells.
 
 - **A table of one process.** Once the appends are done, `Table::bloom`
@@ -1622,6 +1630,15 @@ interfaces it touched.
   Rust's standard library, but nobody needs that now. The feature
   `alloc` only leaves the owning table out.
 
+## Where the crate comes from
+
+The crate was made in Tessera, batch execution for PostgreSQL
+(https://github.com/musivum/tessera), by its commit `a95b098c`, from
+code of Tessera's crates `tessera-kernels` and `tessera-core`. This
+repository keeps the crate's history from that commit on, with the
+hashes of Tessera's commits that its messages cite; what came before
+stays in Tessera's history.
+
 ## Files
 
 - `crates/relhash/README.md`: the crate's page, with an example over
@@ -1733,18 +1750,21 @@ interfaces it touched.
   places, partitions and steps. CI runs each for a minute on a pull
   request and for twenty minutes every night
   (`.github/workflows/fuzz.yml`), and for longer when started by hand.
-- `crates/tessera-capi/tests/table.rs` and `test/sql/table.sql`: the
-  calls through Tessera's C API.
+- In Tessera's repository, `crates/tessera-capi/tests/table.rs` and
+  `test/sql/table.sql`: the calls through Tessera's C API.
 - `crates/relhash/src/table/tests/counts.rs`: the mix and the places
   of a hash against the documented layout, estimates never below the
   adds, probes under each floor, keys of one row marked rarely, sizes
   and wrong sizes; the proofs of the filters of counts in `proofs.rs`;
-  `crates/tessera-capi/tests/counts.rs`: their C entry points against
+  in Tessera's repository, `crates/tessera-capi/tests/counts.rs`: their
+  C entry points against
   the crate's calls.
-- The benchmark `count_filters` of `tessera-bench` counts the add and
+- The benchmark `count_filters` of Tessera's `tessera-bench` counts the
+  add and
   the probe a row of each filter at the sizes of three ClickBench
   queries, beside a reference that adds row by row without asking for
   the blocks first.
-- The benchmarks `table_int32` and `table_large` of `tessera-bench`
+- The benchmarks `table_int32` and `table_large` of Tessera's
+  `tessera-bench`
   count the instructions and cycles of append, probe and find-or-insert;
   `table_large` also those of the Bloom filter's check.

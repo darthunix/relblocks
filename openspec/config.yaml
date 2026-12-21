@@ -1,0 +1,119 @@
+schema: spec-driven
+
+# Shown to an agent with the instructions of every artifact. The rules
+# of work that hold in any session are in CONTRIBUTING.md, not here:
+# this file reaches an agent only through the OpenSpec workflows.
+context: |
+  relblocks is a Cargo workspace of three Rust crates, the parts of a
+  batch executor for any database, each released on crates.io on its
+  own:
+  relhash, a hash table for joins and groupings in memory its caller
+  gives; relspill, the spill of joins, groupings and sorts to files the
+  caller reads and writes; relkernels, the inner loops over batches of
+  rows kept by columns. CONTRIBUTING.md at the root of the repository
+  holds the rules of work: building, checks, commits, versions. Read
+  it first.
+
+  Each crate is one capability, openspec/specs/<crate>/. spec.md says
+  what the crate promises; the crate's documentation holds the rules
+  and the limits of its API, and a requirement links to the item that
+  holds them. design.md says how the crate is built and why; OpenSpec
+  does not read it, people and agents keep it by hand. Where the two
+  disagree, spec.md is right. contract.md holds the rules of the
+  crate's build (CONTRIBUTING.md, "Architecture contracts").
+
+  A change is needed when the public API or a promise of the spec
+  changes, when work on speed needs a measurement plan, or when the
+  work is larger than one pull request. The maintainer approves the
+  proposal before any code and the outcome before the change is
+  closed. A closed change leaves no folder: what it settled is in the
+  spec, the design and the roadmap, and git keeps the rest.
+
+  A spec and a design are written for a reader who knows nothing about
+  the crate, in simple English: short sentences, common words, one
+  thought in a sentence. Every term is explained where it first
+  appears. A design goes from the whole to the details: what the part
+  is for and the problem it solves; the engineering goals and what
+  each choice costs; the design as a whole, with a picture; then each
+  piece, with the alternatives refused; Files and Tests last. Both are
+  self-contained: no reference to a change or a pull request, and no
+  dates.
+
+  Everything in the repository is written in English. Markdown is
+  wrapped at 72 columns and never runs past 80; what does not fit a line
+  of a table is written as a list.
+
+rules:
+  proposal:
+    - >-
+      Say what is wrong today in "Why", with the numbers or the failing
+      case that show it.
+    - >-
+      Name the entry of openspec/roadmap.md that the change takes up, if
+      it has one.
+  specs:
+    - >-
+      One topic in a requirement, the promises of one call, one to five
+      scenarios for it, at most ten requirements in a change.
+    - >-
+      End every scenario with one bullet
+      "- **Verified by:** `<path>::<text>`", where the path is a file in
+      the repository and the text occurs in that file, such as the name
+      of a test. Several tests are separated by "; ". The bullet may
+      continue on the next lines, indented.
+    - >-
+      Write "- **Verified by:** review only — <reason>" when no test can
+      show the scenario, and "- **Verified by:** pending" only while the
+      change is open.
+    - >-
+      The rules, the layouts and the limits of the API are written once,
+      in the crate's documentation; a requirement says what is promised
+      in a sentence or two and links to the item that holds the rest by
+      the path of its source file,
+      "[`Item`](../../../crates/<crate>/src/<file>.rs)".
+    - Leave out measurements and names of internal functions.
+  design:
+    - >-
+      Write "Was" and "Will be" for each thing that changes, and "What
+      we do not do" with the reasons.
+    - >-
+      For work on speed add "Measurement plan": what is measured, with
+      which tool and cases, and the threshold that decides.
+    - Record each decision of the maintainer with its date.
+  tasks:
+    - >-
+      A task is one commit that builds and passes the checks by itself;
+      name the command that checks it.
+    - >-
+      Keep a mechanical move or rename in a task of its own, apart from
+      changes of behavior.
+
+operations:
+  apply:
+    guidance:
+      - >-
+        Decide alone, search and stop and ask as "Stop and ask" of
+        CONTRIBUTING.md says.
+  archive:
+    guidance:
+      - >-
+        Write the outcome into the description of the pull request that
+        closes the change, not into a file: what was done; what was
+        measured; where the work departed from the design and why;
+        findings; what is left.
+      - >-
+        Bring the design.md of each crate the change touched up to date
+        with the decisions that change how the crate is built and their
+        reasons, as part of its text: a design names no change, no pull
+        request and no date.
+      - Replace every "Verified by" that still says pending.
+      - >-
+        Remove the change's entry from openspec/roadmap.md, add an entry
+        there for what is left, and put every finding the maintainer has
+        not decided on into its list "Not placed".
+      - >-
+        After openspec archive, delete the folder it made under
+        openspec/changes/archive/ in the same commit: a closed change
+        leaves no folder, and git keeps its history.
+      - >-
+        The maintainer approves the outcome before the change is closed.

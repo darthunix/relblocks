@@ -21,8 +21,9 @@ in the documentation of the crate's items, which the crate's spec,
 [spec.md](spec.md) next to this page, links to; where this page leans
 on a rule, it names the item that states it. How Tessera's nodes use
 the crate is explained in the designs of
-[hash-table](../hash-table/design.md) and
-[spill-format](../spill-format/design.md).
+[hash-table](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md)
+and
+[spill-format](https://github.com/musivum/tessera/blob/main/openspec/specs/spill-format/design.md).
 
 ## Background: partitions, levels, runs
 
@@ -714,7 +715,8 @@ that changes between the calls of a read, which the matrix's never
 does: an entry's end against the lists in `Reader::check_entry`, and a
 block's entry against the largest in `Reader::next`. A node reads its
 files through the same calls, by the C entry points that map to them,
-and `test/sql/spill_damage.sql` damages the blocks a join, a sort and
+and Tessera's `test/sql/spill_damage.sql` damages the blocks a join, a
+sort and
 a grouping read back, through injection points of PostgreSQL.
 
 The fuzz targets of `crates/relspill/fuzz` give the reads and the
@@ -983,10 +985,15 @@ what it did not make is counted by reading the code it would reach.
   crate copies the bytes its host gives.
 - **Spilling the states of sums instead of rows**, and **a spill for a
   merge join**: neither is made; each would be a machine of its own.
-- **Publishing on crates.io.** `publish = true` marks the crate's public
-  API, the surface its rules and checks keep; the crate is not
-  published.
 - **32-bit targets**, as for `relhash`.
+
+## Where the crate comes from
+
+The crate was made in Tessera, batch execution for PostgreSQL
+(https://github.com/musivum/tessera), by its commit `86b49635`, as
+`crates/tessera-spill`, and renamed `relspill` by `ad8a9e26`. This
+repository keeps the crate's history from its first commit, under its
+new path, with the hashes of Tessera's commits that its messages cite.
 
 ## Files
 
@@ -1043,7 +1050,8 @@ what it did not make is counted by reading the code it would reach.
   where each piece ends, the end of a build, a partial grouping, and a
   step out of turn, which changes nothing.
 - `crates/relspill/src/set/tests/damage.rs`: the damage matrix.
-- `crates/tessera-capi/benches/spill.rs`: a program of `tessera-bench`
+- In Tessera's repository, `crates/tessera-capi/benches/spill.rs`: a
+  program of `tessera-bench`
   that counts the instructions and cycles of packing and unpacking
   records and columns, of appending rows by partition and of a header,
   the measure of the kernels' cost beside their machine code.

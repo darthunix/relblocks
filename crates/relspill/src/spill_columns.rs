@@ -868,9 +868,9 @@ pub(crate) mod tests {
 
     #[test]
     fn rows_wider_than_64_words_keep_a_lane_of_null_bits_per_64() {
-        // One lane to its last bit, a second lane of one word, and three
-        // lanes, the last for words 128 and 129 alone.
-        for width in [64, 65, 130] {
+        // One lane to its last bit, a second lane of one word or of six,
+        // and three lanes, the last for words 128 and 129 alone.
+        for width in [64, 65, 70, 130] {
             let nrows = 5;
             let lanes = columns::null_lanes(width);
             let mut chunks = vec![vec![0_u8; columns::size(8, width)]];

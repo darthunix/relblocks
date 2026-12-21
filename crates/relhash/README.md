@@ -132,4 +132,4 @@ The [design] says how the table is built and why, for those who change
 it; a caller does not need it.
 
 [Tessera]: https://github.com/musivum/tessera
-[design]: https://github.com/musivum/tessera/blob/main/openspec/specs/relhash/design.md
+[design]: https://github.com/musivum/relblocks/blob/main/openspec/specs/relhash/design.md

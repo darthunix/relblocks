@@ -92,16 +92,14 @@ holds.
 - **THEN** it takes the header and a power of two of buckets, at least
   1024 and at least twice the capacity
 - **Verified by:**
-  `crates/relhash/src/table/tests/format.rs::index_size_covers_header_and_buckets`;
-  `test/sql/table.sql::tessera_test_table_regrow`
+  `crates/relhash/src/table/tests/format.rs::index_size_covers_header_and_buckets`
 
 #### Scenario: A new index is an empty table
 - **WHEN** an index is created and attached again
 - **THEN** its stats show no record, the buckets of its capacity and
   its length, and its keys and payload are those it was created with
 - **Verified by:**
-  `crates/relhash/src/table/tests/format.rs::a_created_table_is_empty_and_attaches_again`;
-  `crates/tessera-capi/tests/table.rs::the_entry_points_round_trip`
+  `crates/relhash/src/table/tests/format.rs::a_created_table_is_empty_and_attaches_again`
 
 #### Scenario: An index in the wrong block is refused
 - **WHEN** an index is created at an address not aligned to 8, in a
@@ -134,8 +132,7 @@ it writes or walks that is not one before it reads it.
   record, and splits back into them
 - **Verified by:**
   `crates/relhash/src/table/tests/lookup.rs::inserted_rows_are_found_and_absent_keys_are_not`;
-  `crates/relhash/src/table/tests/records.rs::a_batch_goes_through_two_chunks`;
-  `test/sql/table.sql::tessera_test_table_cycle`
+  `crates/relhash/src/table/tests/records.rs::a_batch_goes_through_two_chunks`
 
 #### Scenario: Reference 0 names no record
 - **WHEN** a call is asked for the record at reference 0
@@ -183,8 +180,7 @@ the header and a key's slot by public constants:
   its bit set, and the row's payload
 - **Verified by:**
   `crates/relhash/src/table/tests/lookup.rs::a_null_key_groups_apart_from_the_value_it_hashes_like`;
-  `crates/relhash/src/table/tests/lookup.rs::inserted_rows_are_found_and_absent_keys_are_not`;
-  `crates/tessera-capi/tests/table.rs::the_entry_points_round_trip`
+  `crates/relhash/src/table/tests/lookup.rs::inserted_rows_are_found_and_absent_keys_are_not`
 
 #### Scenario: A record larger than a chunk
 - **WHEN** a table is sized or created for a record that does not fit
@@ -278,9 +274,7 @@ allocating memory.
   allocates no memory
 - **Verified by:**
   `crates/relhash/src/table/tests/lookup.rs::a_missing_payload_is_zeros`;
-  `crates/relhash/src/table/tests/records.rs::payload_columns_append_the_records_a_payload_array_does`;
-  `crates/tessera-capi/tests/table.rs::the_columns_entry_point_writes_each_payload_word`;
-  `crates/tessera-capi/tests/table.rs::payload_columns_append_without_allocating`
+  `crates/relhash/src/table/tests/records.rs::payload_columns_append_the_records_a_payload_array_does`
 
 #### Scenario: An append checks the table's index
 - **WHEN** rows are appended to a table with an index, with another
@@ -290,8 +284,7 @@ allocating memory.
   every row pending, and the table's own go in; without an index the
   records that the arguments describe go in
 - **Verified by:**
-  `crates/relhash/src/table/tests/lookup.rs::an_append_checks_the_table_s_index`;
-  `crates/tessera-capi/tests/table.rs::an_append_refuses_records_that_are_not_its_table_s`
+  `crates/relhash/src/table/tests/lookup.rs::an_append_checks_the_table_s_index`
 
 ### Requirement: A batch that fails part way
 When a call that places rows fails at a row, because the source of keys
@@ -360,8 +353,7 @@ SHALL step through them.
 - **THEN** next_in_group steps through exactly the records of each key,
   and the count of duplicates is the records less the keys
 - **Verified by:**
-  `crates/relhash/src/table/tests/records.rs::grouped_records_of_a_key_lie_together`;
-  `test/sql/table.sql::tessera_test_table_cycle`
+  `crates/relhash/src/table/tests/records.rs::grouped_records_of_a_key_lie_together`
 
 #### Scenario: Grouped chains across chunks and a larger index
 - **WHEN** grouped records span several chunks and the table moves to a
@@ -404,8 +396,7 @@ whose mask and references differ in rows SHALL be refused.
 - **Verified by:**
   `crates/relhash/src/table/tests/lookup.rs::gather_reads_one_payload_word_of_each_selected_match`;
   `crates/relhash/src/table/tests/lookup.rs::a_scattered_gather_reads_what_a_gather_reads`;
-  `crates/relhash/src/table/tests/lookup.rs::gather_key_reads_the_key_of_each_found_row`;
-  `crates/tessera-capi/tests/table.rs::the_words_entry_point_gathers_every_column`
+  `crates/relhash/src/table/tests/lookup.rs::gather_key_reads_the_key_of_each_found_row`
 
 #### Scenario: A mask and references of other row counts
 - **WHEN** a lookup is made of a mask of 70 rows and 69 references
@@ -489,16 +480,14 @@ and `clear_key` SHALL clear one key of every record.
 - **THEN** after the second call the mask holds every row that made a
   record, those of the first call too
 - **Verified by:**
-  `crates/relhash/src/table/tests/records.rs::inserted_rows_add_up_over_the_calls_of_a_batch`;
-  `crates/tessera-capi/tests/table.rs::the_writer_entry_points_round_trip`
+  `crates/relhash/src/table/tests/records.rs::inserted_rows_add_up_over_the_calls_of_a_batch`
 
 #### Scenario: A larger index keeps the records
 - **WHEN** a table moves to a larger index, or to one with fewer buckets
 - **THEN** the walk, the references, the payloads and the chains are as
   before; fewer buckets are refused
 - **Verified by:**
-  `crates/relhash/src/table/tests/records.rs::regrowing_keeps_records_and_their_references`;
-  `test/sql/table.sql::tessera_test_table_regrow`
+  `crates/relhash/src/table/tests/records.rs::regrowing_keeps_records_and_their_references`
 
 #### Scenario: A walk and a cleared key
 - **WHEN** the records are walked a few at a time, a walk of no records
@@ -508,7 +497,6 @@ and `clear_key` SHALL clear one key of every record.
   every record with its NULL bit kept
 - **Verified by:**
   `crates/relhash/src/table/tests/records.rs::a_walk_visits_every_record_once_in_appended_order`;
-  `crates/tessera-capi/tests/table.rs::the_writer_entry_points_round_trip`;
   `crates/relhash/src/table/tests/lookup.rs::a_cleared_key_is_zero_in_every_record`
 
 ### Requirement: Records by reference
@@ -562,12 +550,11 @@ it changed.
 #### Scenario: Pointers to the payload of one record
 - **WHEN** two rows of a batch name one record, the call gives their
   pointers, and the payload is written through each of them in turn
-  after the call, under Miri, also through the C entry point
+  after the call, under Miri
 - **THEN** Miri reports no undefined behavior, and the payload holds
   the last write
 - **Verified by:**
-  `crates/relhash/src/table/tests/records.rs::pointers_to_the_payload_of_one_record_write_it_in_turn`;
-  `crates/tessera-capi/tests/table.rs::the_writer_entry_points_round_trip`
+  `crates/relhash/src/table/tests/records.rs::pointers_to_the_payload_of_one_record_write_it_in_turn`
 
 #### Scenario: A damaged record in the middle
 - **WHEN** the record that the third of five references names has a
@@ -773,8 +760,7 @@ whole, in order and unlinked.
   chunks, to a split, an append by partition or a lookup by partition
 - **THEN** the call fails, and the chunks and the masks are as they were
 - **Verified by:**
-  `crates/relhash/src/table/tests.rs::partitions_past_the_hash_or_the_chunks_are_refused`;
-  `crates/tessera-capi/tests/table.rs::an_append_by_partition_refuses_partitions_past_the_limits`
+  `crates/relhash/src/table/tests.rs::partitions_past_the_hash_or_the_chunks_are_refused`
 
 #### Scenario: A chunk splits into its partitions
 - **WHEN** a chunk of 200 records is split 16 at a time into partitions
@@ -782,8 +768,7 @@ whole, in order and unlinked.
 - **THEN** every record is copied once, whole, with a next of 0, to its
   partition, and `*from` ends at the source's used mark
 - **Verified by:**
-  `crates/relhash/src/table/tests.rs::a_chunk_splits_into_the_chunks_of_its_partitions`;
-  `test/sql/table.sql::tessera_test_table_partitions`
+  `crates/relhash/src/table/tests.rs::a_chunk_splits_into_the_chunks_of_its_partitions`
 
 #### Scenario: A split that cannot be done is refused
 - **WHEN** a split is asked for no records, into one of its partitions'
@@ -806,16 +791,14 @@ count each row appended in its partition, with no index and no link.
   bits have the bit of the column with a NULL, and exactly the rows of
   partition 3 past the first 5 stay pending
 - **Verified by:**
-  `crates/relhash/src/table/tests.rs::rows_go_to_the_chunks_of_their_partitions`;
-  `crates/tessera-capi/tests/table.rs::the_partitioned_columns_entry_point_counts_each_partition`
+  `crates/relhash/src/table/tests.rs::rows_go_to_the_chunks_of_their_partitions`
 
 #### Scenario: An append by partition checks its columns
 - **WHEN** rows are appended by partition with 65 columns, or with a
   table whose payload is not a word of NULL bits and a word a column
 - **THEN** the call fails, writes nothing and leaves every row pending
 - **Verified by:**
-  `crates/relhash/src/table/tests.rs::an_append_by_partition_checks_its_columns`;
-  `crates/tessera-capi/tests/table.rs::an_append_by_partition_checks_what_it_is_given`
+  `crates/relhash/src/table/tests.rs::an_append_by_partition_checks_its_columns`
 
 ### Requirement: Groups by partition
 [`TableMut::find_or_insert_partitioned`](../../../crates/relhash/src/table/mod.rs)
@@ -831,8 +814,7 @@ half the buckets.
   key keeps one record across the batches, and the inserted rows are
   the first row of each new key
 - **Verified by:**
-  `crates/relhash/src/table/tests.rs::groups_go_to_the_chunks_of_their_partitions`;
-  `test/sql/table.sql::tessera_test_table_combine`
+  `crates/relhash/src/table/tests.rs::groups_go_to_the_chunks_of_their_partitions`
 
 #### Scenario: Half the buckets stops every row
 - **WHEN** a batch brings more new keys than half the buckets can take
@@ -866,16 +848,14 @@ fewer than one in 100 absent keys SHALL pass.
 - **Verified by:**
   `crates/relhash/src/table/tests/filter.rs::a_filter_lets_every_key_through_and_few_others`;
   `crates/relhash/src/table/tests/filter.rs::a_null_group_key_and_int8_keys_pass_their_filter`;
-  `crates/relhash/src/table/tests/filter.rs::a_probe_narrows_its_rows_in_place`;
-  `crates/tessera-capi/tests/table.rs::the_filter_entry_points_size_fill_and_probe`
+  `crates/relhash/src/table/tests/filter.rs::a_probe_narrows_its_rows_in_place`
 
 #### Scenario: A filter of the wrong size is refused
 - **WHEN** a filter of 0 or 3 words, or hashes of another row count than
   the mask, are given to fill, add or probe
 - **THEN** the call fails, and the words and the mask are as they were
 - **Verified by:**
-  `crates/relhash/src/table/tests/filter.rs::a_filter_of_the_wrong_size_is_refused`;
-  `crates/tessera-capi/tests/table.rs::the_filter_entry_points_size_fill_and_probe`
+  `crates/relhash/src/table/tests/filter.rs::a_filter_of_the_wrong_size_is_refused`
 
 #### Scenario: The words for a count of records
 - **WHEN** filters are sized for 0, 4, 5 and 5000 records, within limits
@@ -909,8 +889,7 @@ filter at once.
 - **Verified by:**
   `crates/relhash/src/table/loom/filter.rs::two_participants_race_to_build_the_filter_and_one_does`;
   `crates/relhash/src/table/tests.rs::one_of_four_threads_builds_a_shared_filter_every_key_passes`;
-  `crates/relhash/src/table/tests/filter.rs::two_calls_of_one_process_build_a_shared_filter_once`;
-  `test/sql/table.sql::tessera_test_table_groups`
+  `crates/relhash/src/table/tests/filter.rs::two_calls_of_one_process_build_a_shared_filter_once`
 
 #### Scenario: A filter that reads ready is whole
 - **WHEN** one participant builds the filter while another reads its
@@ -927,8 +906,7 @@ filter at once.
 - **WHEN** a shared filter is not aligned to 8, or has 1 or 4 words
 - **THEN** every call over it fails, and its words are as they were
 - **Verified by:**
-  `crates/relhash/src/table/tests/filter.rs::a_shared_filter_of_the_wrong_shape_is_refused`;
-  `crates/tessera-capi/tests/table.rs::the_filter_entry_points_size_fill_and_probe`
+  `crates/relhash/src/table/tests/filter.rs::a_shared_filter_of_the_wrong_shape_is_refused`
 
 #### Scenario: Participants add at once
 - **WHEN** two participants add keys of one word at the same time, in
@@ -945,8 +923,7 @@ filter at once.
   them back
 - **THEN** exactly the valid rows pass
 - **Verified by:**
-  `crates/relhash/src/table/tests/filter.rs::a_filter_filled_by_one_participant_passes_its_rows`;
-  `test/sql/table.sql::tessera_test_table_shared_spill`
+  `crates/relhash/src/table/tests/filter.rs::a_filter_filled_by_one_participant_passes_its_rows`
 
 ### Requirement: The marks of RIGHT and FULL joins
 A RIGHT or FULL join SHALL be able to mark each record a pair matched,
@@ -973,8 +950,7 @@ every participant's marks are done and while nothing marks or appends.
   in the order appended, or every record without marks, and ends with 0
 - **Verified by:**
   `crates/relhash/src/table/tests/records.rs::marked_records_are_left_out_of_the_walk`;
-  `crates/relhash/src/table/tests/records.rs::records_marked_by_threads_at_once_are_left_out_of_the_walk`;
-  `crates/tessera-capi/tests/table.rs::the_mark_entry_points_leave_marked_records_out`
+  `crates/relhash/src/table/tests/records.rs::records_marked_by_threads_at_once_are_left_out_of_the_walk`
 
 #### Scenario: Marks and walks that cannot be done are refused
 - **WHEN** a mark names a byte before a chunk's records, off a record's
@@ -984,8 +960,7 @@ every participant's marks are done and while nothing marks or appends.
 - **THEN** the call fails and the cursor is as it was
 - **Verified by:**
   `crates/relhash/src/table/marks.rs::a_walk_refuses_a_used_mark_or_a_cursor_off_the_records`;
-  `crates/relhash/src/table/tests/records.rs::a_mark_or_a_walk_that_cannot_be_done_changes_nothing`;
-  `crates/tessera-capi/tests/table.rs::marks_and_walks_that_cannot_be_done_are_refused`
+  `crates/relhash/src/table/tests/records.rs::a_mark_or_a_walk_that_cannot_be_done_changes_nothing`
 
 #### Scenario: Participants mark at once
 - **WHEN** two participants mark records of one word at the same time,
