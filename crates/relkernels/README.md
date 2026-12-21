@@ -81,5 +81,9 @@ fn main() -> Result<()> {
 }
 ```
 
+The [design] says how the kernels are built and why, for those who
+change them; a caller does not need it.
+
 [Tessera]: https://github.com/musivum/tessera
 [relhash]: https://github.com/musivum/relblocks/tree/main/crates/relhash
+[design]: https://github.com/musivum/relblocks/blob/main/openspec/specs/relkernels/design.md
