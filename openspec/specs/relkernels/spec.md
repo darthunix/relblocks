@@ -13,8 +13,9 @@ lives in it.
 
 ### Requirement: A crate of its own
 The kernels that another SQL engine can use SHALL be the Rust crate
-`relkernels`, which outside its tests depends on no crate of Tessera but
-`relhash`, the crate of the hash table, whose masks of rows it takes,
+`relkernels`, which outside its tests depends on no crate of this
+repository but `relhash`, the crate of the hash table, whose masks of
+rows it takes, and on none of Tessera,
 and SHALL build from its packed files with those of `relhash`. Its
 documentation SHALL be complete by itself: every public item SHALL say
 what it is for, what it takes and gives, its limits, and the errors it
@@ -23,8 +24,8 @@ differ SHALL say so.
 
 #### Scenario: The crate packs without Tessera
 - **WHEN** the crate is packed with `relhash`, as for publishing
-- **THEN** it builds from the packed files, and no other crate of
-  Tessera is among its dependencies
+- **THEN** it builds from the packed files, and no other crate of this
+  repository or of Tessera is among its dependencies
 - **Verified by:** `.github/workflows/ci.yml::cargo publish --dry-run
   --locked -p relhash -p relkernels`; `.github/workflows/ci.yml::echo
   relhash | diff -u - target/relkernels-deps.txt`

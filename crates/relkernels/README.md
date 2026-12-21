@@ -82,4 +82,4 @@ fn main() -> Result<()> {
 ```
 
 [Tessera]: https://github.com/musivum/tessera
-[relhash]: https://github.com/musivum/tessera/tree/main/crates/relhash
+[relhash]: https://github.com/musivum/relblocks/tree/main/crates/relhash

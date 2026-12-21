@@ -264,5 +264,5 @@ The [design] says how the spill is built and why, for those who change
 it; a caller does not need it.
 
 [Tessera]: https://github.com/musivum/tessera
-[relhash]: https://github.com/musivum/tessera/tree/main/crates/relhash
-[design]: https://github.com/musivum/tessera/blob/main/openspec/specs/relspill/design.md
+[relhash]: https://github.com/musivum/relblocks/tree/main/crates/relhash
+[design]: https://github.com/musivum/relblocks/blob/main/openspec/specs/relspill/design.md
