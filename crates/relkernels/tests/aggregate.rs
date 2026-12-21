@@ -302,3 +302,28 @@ fn row_count_mismatches_are_errors() -> Result<()> {
     row_count_mismatches::<i32>()?;
     row_count_mismatches::<i64>()
 }
+
+fn single_rows_after_whole_words<W: Lane>() -> Result<()> {
+    // Word 0 is full, so the calls take whole words; words 1 and 2 hold a
+    // single row each, at bit 5 and bit 63, which are read on their own.
+    // The rows as far below the start of their word are NULL: a single
+    // row read from the wrong place changes the count and the sum.
+    let values: Vec<W> = (0..192).map(W::from).collect();
+    let non_null: Vec<bool> = (0..192).map(|row| row != 59 && row != 65).collect();
+    let non_null_words = words(&non_null);
+    let column = ColumnView::try_new(&values, Some(RowMaskView::try_new(192, &non_null_words)?))?;
+    let selection = [u64::MAX, 1 << 5, 1 << 63];
+    let rows = RowMaskView::try_new(192, &selection)?;
+    let selected: Vec<bool> = (0..192)
+        .map(|row| selection[row / 64] & (1 << (row % 64)) != 0)
+        .collect();
+    let expected = model(&values, &selected, &non_null);
+    assert_eq!(expected.max, Some(W::from(191)), "{}", W::NAME);
+    assert_aggregates(&column, &rows, &expected, W::NAME)
+}
+
+#[test]
+fn single_rows_after_whole_words_are_read_at_their_own_place() -> Result<()> {
+    single_rows_after_whole_words::<i32>()?;
+    single_rows_after_whole_words::<i64>()
+}

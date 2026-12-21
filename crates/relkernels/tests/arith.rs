@@ -711,6 +711,43 @@ fn dimension_errors_come_before_any_mutation<T: Lane>() -> Result<()> {
         )
         .is_err()
     );
+    // A column longer than the selection fails too, though every selected
+    // row could be read from it.
+    let long_values: [T; 4] = [int(1), int(2), int(3), int(4)];
+    let long_column = ColumnView::try_new(&long_values, None)?;
+    assert!(
+        T::arith_scalar(
+            ArithOp::Add,
+            &long_column,
+            int(2),
+            &rows,
+            &mut out,
+            &mut mask
+        )
+        .is_err()
+    );
+    assert!(
+        T::arith_scalar_left(
+            ArithOp::Add,
+            int(2),
+            &long_column,
+            &rows,
+            &mut out,
+            &mut mask
+        )
+        .is_err()
+    );
+    assert!(
+        T::arith_columns(
+            ArithOp::Add,
+            &long_column,
+            &column,
+            &rows,
+            &mut out,
+            &mut mask
+        )
+        .is_err()
+    );
     assert_eq!(mask.as_view().selected_count(), 0);
     assert!(out.iter().all(|slot| written(slot) == T::SENTINEL));
     Ok(())
