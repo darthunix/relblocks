@@ -1,0 +1,190 @@
+# Mutation testing of the crates (.cargo/mutants.toml). A pull request
+# that changes the crates gets the mutants of its changed lines in six
+# shards; a run by hand (workflow_dispatch) takes every mutant in eight,
+# or those of one package, judged by its own tests alone. A missed
+# mutant fails the job: a change the tests do not notice. A timeout or a
+# mutant that does not build does not. The runners are arm64 Linux:
+# relkernels' NEON code compiles on any aarch64, a runner has four cores
+# and 16 GB to macOS's three and 7, and an account runs twenty of them
+# at once to macOS's five. The AVX2 primitives compile on x86-64 alone:
+# their mutants have a job of their own on x86-64 Linux
+# (.cargo/mutants-avx2.toml). Every job requires the vector set of its
+# runner (TESSERA_REQUIRE_SIMD): a mutant that turns the set off leaves
+# the row paths, which give the same answers, and only the test of the
+# set catches it.
+name: Mutants
+
+on:
+  pull_request:
+    paths:
+      - "crates/**"
+      - ".cargo/mutants.toml"
+      - ".cargo/mutants-avx2.toml"
+      # A crate's Markdown changes no code the job runs.
+      - "!**/*.md"
+  workflow_dispatch:
+    inputs:
+      package:
+        description: The package whose mutants run, judged by its own tests; every package when empty
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutants-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diff:
+    name: Mutants of the changed lines, shard ${{ matrix.shard }} of 6
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # A mutant takes its build and the tests of the three crates, two
+      # at once. The shards take the mutants in turn, so that a slow
+      # crate's spread over all six, and an hour holds a pull request.
+      # Six shards leave fourteen of the account's twenty Linux runners
+      # to CI.
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
+        with:
+          tool: cargo-mutants
+      - name: The pull request's diff of the crates
+        run: |
+          mkdir -p target
+          git diff "origin/${{ github.base_ref }}...HEAD" -- crates > target/pr.diff
+          wc -l target/pr.diff
+      - name: Mutants in the changed lines
+        # cargo-mutants copies the tree for each of its jobs and builds
+        # there: in memory, half a gigabyte of the runner's sixteen. Each
+        # test program may take 4 GB of address space: a mutant that makes
+        # a test take memory without end fails the test, and so is caught,
+        # rather than the runner.
+        env:
+          TMPDIR: /dev/shm
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --as=4294967296 --
+          TESSERA_REQUIRE_SIMD: "1"
+        run: |
+          # 3, a timeout, outranks 2, a missed mutant, in cargo-mutants'
+          # code: the list of the missed decides.
+          code=0
+          cargo mutants --in-diff target/pr.diff --shard ${{ matrix.shard }}/6 --sharding round-robin --no-shuffle --jobs 2 || code=$?
+          test "$code" -eq 0 || test "$code" -eq 3
+          test ! -s mutants.out/missed.txt
+      - name: The mutants' outcomes
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutants-diff-${{ matrix.shard }}
+          path: mutants.out
+          if-no-files-found: ignore
+
+  all:
+    name: Mutants, shard ${{ matrix.shard }} of 8
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      # Six shards at once, as a pull request's: the CI of pull requests
+      # keeps its fourteen runners while the run goes, about an hour a
+      # shard by a mutant's 20 s.
+      max-parallel: 6
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
+        with:
+          tool: cargo-mutants
+      - name: Every mutant of the shard
+        # As for the changed lines: in memory, each test program within 4
+        # GB, the list of the missed deciding. A package given by hand is
+        # judged by its own tests: they are all a caller of it has.
+        env:
+          TMPDIR: /dev/shm
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --as=4294967296 --
+          TESSERA_REQUIRE_SIMD: "1"
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          package=()
+          if [ -n "$PACKAGE" ]; then
+            package=(--package "$PACKAGE" --test-package "$PACKAGE")
+          fi
+          code=0
+          cargo mutants "${package[@]}" --shard ${{ matrix.shard }}/8 --no-shuffle --jobs 2 || code=$?
+          test "$code" -eq 0 || test "$code" -eq 3
+          test ! -s mutants.out/missed.txt
+      - name: The mutants' outcomes
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutants-shard-${{ matrix.shard }}
+          path: mutants.out
+          if-no-files-found: ignore
+
+  # The mutants of the AVX2 primitives, in the lines a pull request changes
+  # or, by hand, every one: a few dozen, on one runner, which has AVX2. As
+  # in the jobs above, each test program within 4 GB and the list of the
+  # missed deciding; by hand with a package, only relkernels has them.
+  avx2:
+    name: Mutants of the AVX2 primitives (ubuntu-24.04)
+    if: >-
+      github.event_name == 'pull_request' || inputs.package == '' ||
+      inputs.package == 'relkernels'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
+        with:
+          tool: cargo-mutants
+      - name: The pull request's diff of the crates
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p target
+          git diff "origin/${{ github.base_ref }}...HEAD" -- crates > target/pr.diff
+          wc -l target/pr.diff
+      - name: The mutants of the AVX2 primitives
+        env:
+          TMPDIR: /dev/shm
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --as=4294967296 --
+          TESSERA_REQUIRE_SIMD: "1"
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          args=()
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            args=(--in-diff target/pr.diff)
+          elif [ -n "$PACKAGE" ]; then
+            args=(--test-package "$PACKAGE")
+          fi
+          code=0
+          cargo mutants --config .cargo/mutants-avx2.toml "${args[@]}" --no-shuffle --jobs 2 || code=$?
+          test "$code" -eq 0 || test "$code" -eq 3
+          test ! -s mutants.out/missed.txt
+      - name: The mutants' outcomes
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutants-avx2
+          path: mutants.out
+          if-no-files-found: ignore
