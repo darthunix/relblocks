@@ -1,0 +1,415 @@
+# The crates on every push to main and every pull request: format,
+# Clippy and the tests of the workspace on x86-64 Linux (AVX2 where a
+# kernel has it, the scalar kernels elsewhere) and on arm64 macOS (the
+# NEON kernels), each required to run its vector set; each crate alone,
+# with its documentation, its packing and its public API; the loom
+# models, Miri, AddressSanitizer, a big-endian target, and the latest
+# stable Rust beside the pinned least one. Kani's proofs run on pull
+# requests that change code; the fuzz targets and the mutants in
+# workflows of their own. No job skips a change of documents, so that
+# CI's result on a commit of main always holds the tests. Actions are
+# pinned by commit.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new run of a pull request cancels its run before; each push of main
+# finishes its own.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    # A runner without the vector set of its target fails a test, rather
+    # than testing the row paths alone where the vector code was meant.
+    env:
+      TESSERA_REQUIRE_SIMD: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Format, Clippy, debug and release tests
+        run: make rust-check
+
+  # The crate relhash alone, as its contract asks ("Free of Tessera", "A
+  # small surface"): its tests as the only package, its documentation
+  # with every warning an error and its examples, a dry run of its
+  # publishing, which builds it from its packed files, a 32-bit target
+  # refused by its compile_error!, and its public API against the
+  # snapshot beside it.
+  relhash:
+    name: relhash alone (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    env:
+      API_TOOLCHAIN: nightly-2026-09-11
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: relhash
+      - name: The crate's tests alone
+        run: cargo test --locked -p relhash
+      - name: The documentation, every warning an error
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --locked -p relhash --no-deps
+      - name: The examples of the documentation
+        run: cargo test --locked -p relhash --doc
+      - name: A dry run of publishing, from the packed files
+        run: cargo publish --dry-run --locked -p relhash
+      - name: A 32-bit target refused
+        run: |
+          rustup target add i686-unknown-linux-gnu
+          mkdir -p target
+          if cargo check --locked -p relhash --target i686-unknown-linux-gnu 2> target/i686.log; then
+            echo "relhash built for a 32-bit target"
+            exit 1
+          fi
+          grep -q "relhash needs a target whose pointers are 64 bits wide" target/i686.log
+      - name: The nightly of the public API's listing
+        run: rustup toolchain install "$API_TOOLCHAIN" --profile minimal
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
+        with:
+          tool: cargo-public-api@0.51.0
+      - name: The public API against its snapshot
+        run: |
+          cargo +"$API_TOOLCHAIN" public-api -p relhash -sss > target/public-api.txt
+          diff -u openspec/specs/relhash/public-api.txt target/public-api.txt
+
+  # The crate relkernels alone, as for relspill: its tests as the only
+  # package, its documentation with every warning an error and its
+  # examples, a dry run of its publishing with relhash, the crates of the
+  # workspace it links, as its contract asks ("Free of Tessera"), and its
+  # public API against the snapshot beside its spec. Its tests take their
+  # values from edgecases, a git dependency of the tests that packing
+  # leaves out, so they run here and not from the packed files.
+  relkernels:
+    name: relkernels alone (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    env:
+      API_TOOLCHAIN: nightly-2026-09-11
+      TESSERA_REQUIRE_SIMD: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: relkernels
+      - name: The crate's tests alone
+        run: cargo test --locked -p relkernels
+      - name: The documentation, every warning an error
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --locked -p relkernels --no-deps
+      - name: The examples of the documentation
+        run: cargo test --locked -p relkernels --doc
+      - name: A dry run of publishing, from the packed files
+        run: cargo publish --dry-run --locked -p relhash -p relkernels
+      - name: The crates of the workspace it links
+        run: |
+          mkdir -p target
+          cargo tree --locked -p relkernels -e normal,build --target all --prefix none |
+            sed 1d | grep ' (/' | cut -d' ' -f1 | sort -u > target/relkernels-deps.txt
+          echo relhash | diff -u - target/relkernels-deps.txt
+      - name: The nightly of the public API's listing
+        run: rustup toolchain install "$API_TOOLCHAIN" --profile minimal
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
+        with:
+          tool: cargo-public-api@0.51.0
+      - name: The public API against its snapshot
+        run: |
+          cargo +"$API_TOOLCHAIN" public-api -p relkernels -sss > target/public-api.txt
+          diff -u openspec/specs/relkernels/public-api.txt target/public-api.txt
+
+  # The crate relspill alone, as for relhash: its tests as the only
+  # package, its documentation with every warning an error and its
+  # examples, a dry run of its publishing, a 32-bit target refused, by
+  # relhash's compile_error! before its own, and its public API against
+  # the snapshot beside its spec.
+  relspill:
+    name: relspill alone (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    env:
+      API_TOOLCHAIN: nightly-2026-09-11
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: relspill
+      - name: The crate's tests alone
+        run: cargo test --locked -p relspill
+      # The same tests, each call of the crate their hosts make counted
+      # by the allocator of alloc-count.
+      - name: The crate's calls, their allocations counted
+        run: RUSTFLAGS="--cfg count_allocations" cargo test --locked -p relspill --lib
+      # Without its feature alloc, core alone builds the crate, so a file
+      # or an allocation in its code fails to build.
+      - name: The crate with core alone
+        run: cargo check --locked -p relspill --no-default-features
+      - name: The documentation, every warning an error
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --locked -p relspill --no-deps
+      - name: The examples of the documentation
+        run: cargo test --locked -p relspill --doc
+      # relspill is packed with the relhash of its commit, which may not
+      # be on crates.io yet.
+      - name: A dry run of publishing, from the packed files
+        run: cargo publish --dry-run --locked -p relhash -p relspill
+      # The tests of the packed crate, built from its files and relhash's
+      # alone, with the versions of the workspace's lock: they need
+      # nothing else of the repository.
+      - name: The tests of the packed crate
+        run: |
+          cargo package --locked --no-verify -p relhash -p relspill
+          mkdir -p target/packed
+          for crate in target/package/relhash-*.crate target/package/relspill-*.crate; do
+            tar -xzf "$crate" -C target/packed
+          done
+          cd target/packed/relspill-*/
+          printf '\n[patch.crates-io]\nrelhash = { path = "%s" }\n\n[workspace]\n' \
+            "$(echo ../relhash-*)" >> Cargo.toml
+          cp ../../../Cargo.lock .
+          cargo test
+      - name: A 32-bit target refused
+        run: |
+          rustup target add i686-unknown-linux-gnu
+          mkdir -p target
+          if cargo check --locked -p relspill --target i686-unknown-linux-gnu 2> target/i686.log; then
+            echo "relspill built for a 32-bit target"
+            exit 1
+          fi
+          # relhash refuses the target first, as relspill builds on it.
+          grep -qE "(relhash|relspill) needs a target whose pointers are 64 bits wide" target/i686.log
+      - name: The nightly of the public API's listing
+        run: rustup toolchain install "$API_TOOLCHAIN" --profile minimal
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
+        with:
+          tool: cargo-public-api@0.51.0
+      - name: The public API against its snapshot
+        run: |
+          cargo +"$API_TOOLCHAIN" public-api -p relspill -sss > target/relspill-public-api.txt
+          diff -u openspec/specs/relspill/public-api.txt target/relspill-public-api.txt
+
+  # The loom models of the hash table's concurrent protocol and of the
+  # phases, rounds and words of a spill over it.
+  loom:
+    name: Loom model (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: loom
+          workspaces: ". -> target/loom"
+      - name: make rust-loom
+        run: make rust-loom
+
+  # The proofs by Kani: of the hash table's checks (relhash's
+  # table/proofs.rs), for every value its blocks may hold, the checks
+  # keep each read inside its block and nothing panics; of relspill's
+  # (its proofs.rs); of relkernels' prepared divisors of int4 and int8
+  # by a power of two (int32/ and int64/divisor/proofs.rs), the quotient
+  # and remainder of every dividend the truncating ones; of the walk
+  # over a selection word that unsafe readers trust (reader/proofs.rs),
+  # the rows given exactly the selected, prepared ones in range, once
+  # each, in order; and of relkernels' decimals and strings
+  # (decimal/proofs.rs, text/proofs.rs). Kani brings its own nightly. A cover that no value
+  # reaches fails the job: the proof around it would hold for no value
+  # at all. A harness has a limit of ten minutes, so that one that slows
+  # down fails early. Each crate's proofs run on a runner of their own,
+  # the longest about half an hour, so the job runs on pull requests
+  # alone, and proves nothing on one that changes no code: no source of a
+  # crate, no manifest, no lock, no toolchain and not this workflow.
+  kani:
+    name: Kani proofs (${{ matrix.crate }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # A harness's limit in seconds.
+        include:
+          - { crate: relhash, step: cargo kani -p relhash, harness-timeout: 600 }
+          - { crate: relspill, step: cargo kani -p relspill, harness-timeout: 600 }
+          - { crate: relkernels, step: cargo kani -p relkernels, harness-timeout: 600 }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: code
+        name: Whether the pull request changes code
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --quiet "$BASE" HEAD -- 'crates/*/src/*' 'crates/*/Cargo.toml' Cargo.toml Cargo.lock rust-toolchain.toml .github/workflows/ci.yml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Kani and its toolchain
+        if: steps.code.outputs.changed == 'true'
+        run: |
+          cargo install --locked kani-verifier@0.68.0
+          cargo kani setup
+      # pipefail: a harness that fails or times out fails the step; without
+      # it the step took the status of tee, and only an unmet cover failed.
+      - name: ${{ matrix.step }}
+        if: steps.code.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo kani --harness-timeout ${{ matrix.harness-timeout }} -Z unstable-options -p ${{ matrix.crate }} 2>&1 | tee kani.log
+          grep 'cover properties satisfied' kani.log |
+            awk '$2 != $4 { print "a cover no value reaches"; bad = 1 } END { exit bad }'
+
+  # The tests of the workspace built with AddressSanitizer by the pinned
+  # nightly, on both architectures: reads and writes past a buffer and
+  # use after free in the unsafe code, which a test's result shows only
+  # by chance.
+  rust-asan:
+    name: Rust under ASan (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      TESSERA_REQUIRE_SIMD: "1"
+      RUSTUP_TOOLCHAIN: nightly-2026-09-11
+      RUSTFLAGS: -Zsanitizer=address
+      RUSTDOCFLAGS: -Zsanitizer=address
+      CARGO_TARGET_DIR: target/asan-tests
+      ASAN_OPTIONS: detect_leaks=0:abort_on_error=1:print_stacktrace=1:detect_stack_use_after_return=1:strict_string_checks=1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The pinned nightly
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: asan
+      - name: The tests of the workspace
+        run: |
+          cargo test --workspace --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+
+  # Miri over the tests of the unsafe code: every test of relhash, the
+  # crate of the hash table, whose promise is that no call touches memory
+  # outside its blocks, and relspill's tests of records. relspill
+  # forbids unsafe code; the vector code of relkernels is cut out under
+  # Miri, and the rest of it denies unsafe code. A nightly pinned here,
+  # not in rust-toolchain.toml; few property cases, as Miri runs each
+  # slowly; isolation off, for proptest's files of failures. Miri runs a
+  # program on one core, whatever threads it has, so nextest runs the
+  # longest tests side by side, each in a process of its own; it takes
+  # no example of the documentation, which cargo test runs after it. An
+  # hour and a half: the tests took 16 to 59 minutes, as fast as the
+  # runner GitHub gave them, and an hour cut the slow ones off.
+  miri:
+    name: Miri (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-09-11
+      PROPTEST_CASES: "16"
+      MIRIFLAGS: -Zmiri-disable-isolation
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The pinned nightly with Miri
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component miri,rust-src
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: miri
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
+        with:
+          tool: nextest
+      - name: Miri's standard library
+        run: cargo miri setup
+      - name: The tests of the unsafe code
+        run: |
+          cargo miri nextest run --locked -p relhash
+          cargo miri test --locked -p relhash --doc
+          cargo miri test --locked -p relspill --test records
+
+  # Miri over relspill's tests on a target whose bytes run from the most
+  # significant: the packing narrows values by their low bytes, which lie
+  # last there. A job of its own, as it takes about as long as the one
+  # above. The property tests of the spill words, of the columns appended
+  # by partition, of a set's file and of the join's and the grouping's
+  # machines, the pairs of DISTINCT sets through frozen sets, the threads
+  # counting a build, and the damage matrix, which gives itself a minute,
+  # take minutes under Miri there: they are left out.
+  miri-big-endian:
+    name: Miri, big-endian (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-09-11
+      PROPTEST_CASES: "16"
+      MIRIFLAGS: -Zmiri-disable-isolation
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The pinned nightly with Miri
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component miri,rust-src
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: miri-big-endian
+      - name: Miri's standard library for the target
+        run: cargo miri setup --target s390x-unknown-linux-gnu
+      - name: The spill's tests on a big-endian target
+        run: |
+          cargo miri test --locked -p relspill --target s390x-unknown-linux-gnu -- \
+            --skip local_words_choose_as_shared_ones_do \
+            --skip every_damage_against_every_read \
+            --skip rows_go_in_order_until_the_chunk_or_the_values_fill \
+            --skip rows_go_to_their_partitions_until_a_chunk_fills \
+            --skip rows_wider_than_64_words_keep_a_lane_of_null_bits_per_64 \
+            --skip participants_count_a_build_at_once \
+            --skip a_set_written_in_memory_reads_back \
+            --skip a_set_cut_by_a_failed_write_takes_only_a_reset \
+            --skip a_set_reads_back_by_its_lists_and_from_its_file \
+            --skip a_join_through_the_machine_gives_the_pairs_of_one_in_memory \
+            --skip a_join_that_spills_runs_every_path \
+            --skip a_grouping_through_the_machine_gives_the_groups_of_one_in_memory \
+            --skip a_grouping_that_spills_writes_and_splits \
+            --skip rows_through_frozen_tables_give_the_groups_of_one_in_memory \
+            --skip pairs_through_frozen_sets_count_each_pair_of_its_group_once \
+            --skip sets_read_back_as_the_last_level_once_the_groups_fill_the_limit \
+            --skip a_sort_through_its_runs_gives_the_rows_of_one_in_memory \
+            --skip a_sort_that_spills_runs_every_path
+
+  # The crates on the latest stable Rust, beside the least version the
+  # other jobs pin: a newer compiler must take them too.
+  stable:
+    name: Latest stable Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    env:
+      TESSERA_REQUIRE_SIMD: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The latest stable toolchain
+        run: rustup toolchain install stable --profile minimal
+      - name: The tests of the workspace on it
+        run: cargo +stable test --workspace --locked

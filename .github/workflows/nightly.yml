@@ -1,0 +1,25 @@
+# Checks that run every night on main, at 02:17 in Bangkok, the
+# maintainer's night, beside CI's on every pull request, which after its
+# first green run finds nothing new in the code no pull request changes:
+# each fuzz target for twenty minutes, from the corpus of the nights
+# before (fuzz.yml).
+name: Nightly
+
+on:
+  schedule:
+    # 02:17 in Bangkok (UTC+7): the schedule takes UTC alone.
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    uses: ./.github/workflows/fuzz.yml
+    with:
+      seconds: "1200"
