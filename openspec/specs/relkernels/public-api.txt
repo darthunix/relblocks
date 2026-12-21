@@ -191,11 +191,8 @@ impl<'a, T: relkernels::set::SetValue> relkernels::set::KeySet<'a, T>
 pub fn relkernels::set::KeySet<'a, T>::contains(&self, value: T) -> bool
 pub fn relkernels::set::KeySet<'a, T>::new(keys: &'a [T]) -> Self
 pub trait relkernels::set::SetValue: core::marker::Copy + core::cmp::Ord
-pub const relkernels::set::SetValue::WORD_KEYS: usize
 impl relkernels::set::SetValue for i32
-pub const i32::WORD_KEYS: usize
 impl relkernels::set::SetValue for i64
-pub const i64::WORD_KEYS: usize
 pub fn relkernels::set::in_set<T, C>(set: &relkernels::set::KeySet<'_, T>, column: &C, rows: relhash::row_mask::RowMaskView<'_>, found: &mut relhash::row_mask::RowMask<'_>, present: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()> where T: relkernels::set::SetValue, C: relkernels::ColumnReader<Value = T>
 pub mod relkernels::smallint
 pub enum relkernels::smallint::ArithOp

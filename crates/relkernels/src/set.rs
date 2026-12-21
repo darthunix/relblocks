@@ -4,13 +4,14 @@
 //! constants given in its width.
 //!
 //! A [`KeySet`] holds the constants sorted without repeats, as the caller
-//! prepares them once a plan. A full word of many selected rows is
-//! compared with vector code, every lane against every key, while the keys
-//! are few enough for that to pay ([`SetValue::WORD_KEYS`]). Every other
-//! word is read at its selected rows: a few keys compared all, by an or of
-//! equalities without a branch a key; more searched by halving
-//! ([`KeySet::contains`]). The batch function ([`in_set`]) runs over the
-//! selected rows of a column.
+//! prepares them once a plan. Where the target has the vector code and the
+//! column gives a word whole, a full word of many selected rows is compared
+//! with vector code, every lane against every key, while the keys are few
+//! enough for that to pay: a bound measured for each width, which may
+//! change in any version. Every other word is read at its selected rows: a
+//! few keys compared all, by an or of equalities without a branch a key;
+//! more searched by halving ([`KeySet::contains`]). The batch function
+//! ([`in_set`]) runs over the selected rows of a column.
 
 use crate::{ColumnReader, RowMask, RowMaskView, WordBlock};
 use anyhow::{Result, ensure};
@@ -74,7 +75,9 @@ impl<'a, T: SetValue> KeySet<'a, T> {
 /// its own width. The crate alone implements it.
 pub trait SetValue: Copy + Ord {
     /// At most this many keys are compared all in a whole word: from here
-    /// on a search by halving costs a row less.
+    /// on a search by halving costs a row less. Hidden: a bound measured
+    /// on two machines, which may change or give way to a rule of more
+    /// inputs, and no other crate reads it.
     // Four int4 lanes go to a vector against two int8 lanes, so the int4
     // bound is higher (measured on an M5 Pro: 60 int4 keys compared all 0.93
     // of halving, 24 int8 keys 1.01, 60 int8 keys 1.21). On an Intel Core
@@ -82,6 +85,7 @@ pub trait SetValue: Copy + Ord {
     // 65 int4 keys compared all cost 0.96 to 1.03 of halving and 64 int8
     // keys 2.2 to 2.3 times, though on full words they cost 0.23 to 0.27 and
     // 0.51 to 0.57 (compare-5cYfxV, compare-VGt7XK).
+    #[doc(hidden)]
     const WORD_KEYS: usize;
 
     /// The rows of a whole word whose value is one of `keys`, NULL rows
@@ -131,9 +135,10 @@ impl SetValue for i64 {
 /// word of both is written. The caller makes IN and NOT IN, and their
 /// NULLs, of the two.
 ///
-/// While the keys are few enough, a full word of at least a dozen
-/// selected rows whose storage the reader exposes is compared whole; every
-/// other word is read at its selected rows.
+/// Where the target has the vector code and while the keys are few
+/// enough, a full word of at least a dozen selected rows whose storage the
+/// reader exposes is compared whole; every other word is read at its
+/// selected rows.
 ///
 /// # Errors
 ///
