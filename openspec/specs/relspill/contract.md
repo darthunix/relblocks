@@ -64,14 +64,15 @@ compiler alone keeps it sound, and no proof of soundness is owed.
 Only the crate decides when a spill starts, which partition goes to
 disk, how a level is planned, whether a partition is split or read in
 pieces, which partitions are opened, and where each participant goes
-next; no node of Tessera decides these or keeps a copy of their rules,
-so that each rule is written, tested and proven once.
-- **Checked by:** agent review — list every place in `nodes/`, the
-  planners included, and in `runtime/` that compares a size, a count
-  or a measure of memory, or tests a flag of a partition or a phase,
-  to decide one of these, or that computes the partitions, the shift,
-  the chunks or the bits of the hash of a level; each such place
-  breaks the rule
+next: its machines take each of these decisions and leave none to
+their caller, so that each rule is written, tested and proven once.
+- **Checked by:** agent review — list every event and every action of
+  a machine of the crate that the change adds or changes, and every
+  call of the public API it adds or changes, with its parameters. For
+  each one that leaves one of these decisions to the caller, such as
+  an action that gives the caller a size to compare or a choice
+  between two next steps, name the decision; each such event, action
+  or call breaks the rule
 
 ### A small surface
 The public API grows only for a reason the change gives, so that what
@@ -83,10 +84,14 @@ callers rely on, and what must be proven, stays small.
 ### No cost to Tessera
 A hot loop of Tessera compiles no longer through the crate's API than
 before the change, so that the box costs its first user nothing.
-- **Checked by:** agent review — run `tessera-bench --base <base>
-  --disasm` on every benchmark program, and with `--module nodes` and
-  `--module kernels`, and list every loop longer than the base's, each
-  with its reason
+- **Checked by:** agent review — in a checkout of Tessera, run
+  `tessera-bench --base <rev> --candidate <rev> --disasm`, where
+  `<rev>` is one revision of Tessera for both sides, `--base-relblocks`
+  names a checkout of this repository at the change's base and
+  `--candidate-relblocks` one at the change. Run it once without
+  `--bench`, once with `--bench` for each program that a run without
+  it skips, and once each with `--module nodes` and `--module kernels`.
+  List every loop longer than the base's, each with its reason
 
 ### SQL stays outside
 No rule of SQL, of PostgreSQL's types or of Tessera's executor lives in
@@ -101,24 +106,24 @@ the crate, so that a change of those rules never touches it.
 ### A merge join over sorted runs
 A merge join whose inputs do not fit in memory sorts them through the
 runs of a sort. This touches the sort's machine, which gets a second
-user, and the node that steps it; no format and no other machine.
-Keeping a group of equal keys on disk to read it again is another
-problem, which this forecast does not cover.
+user; no format and no other machine. Its host's side is the host's own
+forecast. Keeping a group of equal keys on disk to read it again is
+another problem, which this forecast does not cover.
 
 ### A host with another manager of temporary files
 A database whose temporary files are not PostgreSQL's, such as a fork
 with its own manager of work files, writes and reads the ranges the
-crate gives through its own calls. This touches only the host's file
-calls in `runtime/spill.c`, and nothing of the crate. A host that is
-not PostgreSQL at all also writes its own ways to give memory, to wait
-at a barrier, to give out rows and to carry out the actions with its
-operators; this touches nothing of the crate either.
+crate gives through its own calls. A host that is not PostgreSQL at
+all also writes its own ways to give memory, to wait at a barrier, to
+give out rows and to carry out the actions with its operators. Neither
+touches anything of the crate. Its host's side is the host's own
+forecast.
 
 ### A new kind of block
 A new kind of block, such as the states of aggregates written as they
 are, touches the format of a block and its packing, the damage matrix
-and the proofs of its bounds, the machine that writes it, and the
-host's code that writes and reads such states; no other machine.
+and the proofs of its bounds, and the machine that writes it; no other
+machine. Its host's side is the host's own forecast.
 
 ### A change of the record of relhash
 A new layout of a record in `relhash` touches the packing of records,
@@ -128,5 +133,5 @@ of the host.
 ### A grouping by several processes that spills
 A grouping whose processes share one table and spill it becomes the
 second user of the machine of a build by several processes. This
-touches that machine's parameters, the grouping's machine and the
-node; no format.
+touches that machine's parameters and the grouping's machine; no
+format. Its host's side is the host's own forecast.

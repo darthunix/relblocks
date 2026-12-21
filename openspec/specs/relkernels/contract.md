@@ -43,10 +43,14 @@ callers rely on stays small.
 A hot loop of Tessera compiles no longer through the crate than before
 the change, but where counters show that it loses nothing, so that
 sharing the code costs its first user nothing.
-- **Checked by:** agent review — run `tessera-bench --base <base>
-  --disasm` on every benchmark program and with `--module kernels`, and
-  list every loop longer than the base's, each with its reason and the
-  runs of the counters
+- **Checked by:** agent review — in a checkout of Tessera, run
+  `tessera-bench --base <rev> --candidate <rev> --disasm`, where
+  `<rev>` is one revision of Tessera for both sides, `--base-relblocks`
+  names a checkout of this repository at the change's base and
+  `--candidate-relblocks` one at the change. Run it once without
+  `--bench`, once with `--bench` for each program that a run without
+  it skips, and once with `--module kernels`. List every loop longer
+  than the base's, each with its reason and the runs of the counters
 
 ## Forecast
 
