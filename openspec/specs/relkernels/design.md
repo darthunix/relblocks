@@ -146,6 +146,11 @@ the crate does not promise to notice a source that is too short.
   which packing leaves out: the packed crate builds alone, and its tests
   run in the repository. They use nearly all of its 236 lines, and two
   copies of a strategy would drift apart.
+- **Measured bounds in the public API.** The bounds between whole
+  words and rows, such as the most keys a word of a set compares all,
+  are measured on two machines and move with each new measurement. They
+  stay inside the crate, hidden where a trait must carry them, so that
+  a new measurement is never a break of the API.
 - **Publishing on crates.io**, and with it a promise of a stable API.
   `publish = true` marks the crate's public API, the surface its rules
   and checks keep.
