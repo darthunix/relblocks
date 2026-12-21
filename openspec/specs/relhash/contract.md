@@ -62,10 +62,9 @@ and writer.
 
 ### The masks of rows are the crate's
 The masks that choose the rows of a batch are defined once, in the
-crate: no other crate of Tessera defines a mask of its own, and the C
-API describes the same layout, turned into the crate's type at its
-edge, so that one type, with one set of checks, crosses the boundary
-of the crate.
+crate: no other crate of this repository defines a mask of its own, so
+that one type, with one set of checks, crosses the boundary of the
+crate.
 - **Checked by:**
   `.github/scripts/check-masks.sh::no crate but relhash defines a mask of rows`
 
@@ -88,14 +87,19 @@ before the change, but for the instructions of a prefetch hint given
 only to a table larger than the bound from which the counters show
 that the hint pays, so that the box costs its first user nothing it
 does not earn back.
-- **Checked by:** agent review — run `tessera-bench --base <base>
-  --disasm` on every benchmark program and with `--module`, and list
-  every loop longer than the base's, each with its reason; for a loop
-  that grew by a prefetch hint, name the hint's bound of table size
-  and the runs that show it pays: on every measured size above the
-  bound, minimum and median cycles lower by more than 3 % and by more
-  than the spread of identical sides, in two runs on each machine;
-  and under the bound, the loop without the hint
+- **Checked by:** agent review — in a checkout of Tessera, run
+  `tessera-bench --base <rev> --candidate <rev> --disasm`, where
+  `<rev>` is one revision of Tessera for both sides, `--base-relblocks`
+  names a checkout of this repository at the change's base and
+  `--candidate-relblocks` one at the change. Run it once without
+  `--bench`, once with `--bench` for each program that a run without
+  it skips, and once with `--module kernels`. List every loop longer
+  than the base's, each with its reason. For a loop that grew by a
+  prefetch hint, name the hint's bound of table size and the runs that
+  show it pays: on every measured size above the bound, minimum and
+  median cycles lower by more than 3 % and by more than the spread of
+  identical sides, in two runs on each machine; and under the bound,
+  the loop without the hint
 
 ### SQL stays outside
 No rule of SQL, of PostgreSQL's types or of Tessera's executor lives in
@@ -116,19 +120,18 @@ Tessera.
 ### Keys of more kinds
 The table keeps a key as words of 64 bits compared bit for bit, so a
 key of another kind, such as short text kept whole, is slots of it and
-touches no module of the crate. On Tessera's side it touches the kinds
-of the C API's keys, their reading from a column, and the nodes'
-header of key kinds: one interface, and no other code of a node.
+touches no module of the crate. Its host's side is the host's own
+forecast.
 
 ### Wider counters
 The filter of counters counts in bytes, to 255. Counters of more bits,
 or a byte that counts by steps, touch the module of the filters of
-counts, its sizes and its C entry points, and the node that sizes and
-probes them: no table, no other filter and no format.
+counts and its sizes: no table, no other filter and no format. Its
+host's side is the host's own forecast.
 
 ### Removing records
 Records are only appended. Removing them by one writer touches the
 crate's calls of one writer, its chunks, which gain free places, the one
 check of a chunk's places that every walk takes, and the format of a
-record, which marks a free place; and only the node of Tessera that
-removes: no other call, and no format of a spill.
+record, which marks a free place: no other call, and no format of a
+spill. Its host's side is the host's own forecast.
