@@ -1,7 +1,8 @@
 #!/bin/sh
 # The cases of check-masks.sh, over a copy of the crates' sources in a
-# repository made in a temporary folder: the copy as it is passes, and
-# a mask of rows defined in relspill fails the check with its message.
+# repository made in a temporary folder: the copy as it is passes, a
+# mask of rows defined in relspill fails the check with its message, and
+# so does a search that cannot run, for want of a repository.
 #   test-check-masks.sh
 # Run from the root of the repository.
 set -eu
@@ -33,6 +34,12 @@ fi
 if ! grep -q 'no crate but relhash defines a mask of rows' "$root.out"; then
     echo "test-check-masks: no message of the rule in:"
     cat "$root.out"
+    exit 1
+fi
+
+export GIT_DIR="$root/none"
+if check; then
+    echo "test-check-masks: a search that failed passed"
     exit 1
 fi
 echo "test-check-masks: all passed"
