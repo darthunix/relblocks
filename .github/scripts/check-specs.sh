@@ -11,7 +11,8 @@
 #    "## Files" of design.md is in the repository. A design.md without a
 #    spec.md needs an open change that adds the capability.
 # 4. No closed change is kept: nothing is tracked under
-#    openspec/changes/archive/ (CONTRIBUTING.md, "Closing a change").
+#    openspec/changes/archive/ (CONTRIBUTING.md, "When work needs an
+#    OpenSpec change").
 # 5. No spec or design cites the working plan, the roadmap or a pull
 #    request, or gives a date: they are self-contained.
 # 6. No line of AGENTS.md, of CONTRIBUTING.md or of the Markdown under
