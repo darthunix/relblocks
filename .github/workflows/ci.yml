@@ -173,9 +173,11 @@ jobs:
         run: cargo publish --dry-run --locked -p relhash -p relspill
       # The tests of the packed crate, built from its files and relhash's
       # alone, with the versions of the workspace's lock: they need
-      # nothing else of the repository.
+      # nothing else of the repository. The cache of the job may bring
+      # packages of older versions.
       - name: The tests of the packed crate
         run: |
+          rm -rf target/package target/packed
           cargo package --locked --no-verify -p relhash -p relspill
           mkdir -p target/packed
           for crate in target/package/relhash-*.crate target/package/relspill-*.crate; do
