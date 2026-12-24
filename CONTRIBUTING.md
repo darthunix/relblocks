@@ -57,10 +57,11 @@ make rust-loom                   # the loom models
 ```
 
 CI also runs each crate alone with its documentation, its packing and
-its public API, the proofs by Kani, Miri, AddressSanitizer, a
-big-endian target, the latest stable Rust, the fuzz targets of
-`relhash` and `relspill` ([fuzz.yml](.github/workflows/fuzz.yml)), the
-mutants of a pull request's changed lines
+its public API, the versions against crates.io, the proofs by Kani,
+Miri, AddressSanitizer, a big-endian target, the latest stable Rust,
+the fuzz targets of `relhash` and `relspill`
+([fuzz.yml](.github/workflows/fuzz.yml)), the mutants of a pull
+request's changed lines
 ([mutants.yml](.github/workflows/mutants.yml)), and an audit of the
 dependencies ([audit.yml](.github/workflows/audit.yml)). Every night
 it runs each fuzz target for twenty minutes
@@ -144,12 +145,22 @@ changelog and the review say it.
 
 Each crate keeps a `CHANGELOG.md` by hand, in the sections Added,
 Changed, Fixed, Deprecated and Breaking, with what a user must do to
-move. A release is a pull request of the versions and the changelogs.
-Once it is merged and CI has passed on `main`, the maintainer
-publishes the crates, `relhash` first, and then tags each published
-commit `<crate>-v<version>`, such as `relhash-v0.1.0`. Before a release
-of `relhash` or `relspill`, the maintainer runs `fuzz.yml` by hand on
-the commit, an hour a target.
+move. CI compares each crate's public API with its last version on
+crates.io by `cargo-semver-checks`, and fails when it finds a change
+the manifest's version is too low for, so a pull request that breaks
+the API raises the numbers itself. The tool does not see every break,
+such as a parameter of another type, or a new `relhash` under the other
+two: the review finds those in the changes of `public-api.txt` and of
+the manifests. CI also packs `relspill` and `relkernels` and builds
+each with the lowest `relhash` it accepts, once crates.io has that
+version.
+
+A release is a pull request of the versions and the changelogs. Once it
+is merged and CI has passed on `main`, the maintainer publishes the
+crates, `relhash` first, and then tags each published commit
+`<crate>-v<version>`, such as `relhash-v0.1.0`. Before a release of
+`relhash` or `relspill`, the maintainer runs `fuzz.yml` by hand on the
+commit, an hour a target.
 
 ## Working with Tessera
 
