@@ -96,7 +96,7 @@ pub fn char_offset(bytes: &[u8], n: i64, chars: Chars) -> usize {
 /// A bpchar's bytes without its trailing spaces, as PostgreSQL's `bcTruelen`
 /// counts them.
 #[inline]
-pub fn bpchar_len(bytes: &[u8]) -> usize {
+pub(crate) fn bpchar_len(bytes: &[u8]) -> usize {
     bytes
         .iter()
         .rposition(|&byte| byte != b' ')
