@@ -155,12 +155,28 @@ the manifests. CI also packs `relspill` and `relkernels` and builds
 each with the lowest `relhash` it accepts, once crates.io has that
 version.
 
-A release is a pull request of the versions and the changelogs. Once it
-is merged and CI has passed on `main`, the maintainer publishes the
-crates, `relhash` first, and then tags each published commit
-`<crate>-v<version>`, such as `relhash-v0.1.0`. Before a release of
-`relhash` or `relspill`, the maintainer runs `fuzz.yml` by hand on the
-commit, an hour a target.
+A release is a pull request of the versions and the changelogs. Once
+it is merged and CI has passed on `main`, the maintainer runs
+`fuzz.yml` by hand on the commit, an hour a target, if `relhash` or
+`relspill` is released. Then the maintainer tags that commit, once for
+each crate, and pushes the tags, `relhash`'s first, and the others'
+once crates.io lists it:
+
+```sh
+gh workflow run fuzz.yml --ref main -f seconds=3600
+git tag -s relhash-v0.1.1 -m "relhash 0.1.1" <the commit>
+git push origin relhash-v0.1.1
+```
+
+[release.yml](.github/workflows/release.yml) checks that the tag names
+a crate and its manifest's version, that the commit is on `main`, and
+that CI and the fuzzing passed on it, builds the crate from its packed
+files, and publishes it through crates.io's trusted publishing, in the
+environment `release`; no token of crates.io is kept. If CI or the
+fuzzing has not passed yet, rerun the workflow once it has. Only the
+maintainers may push, move or delete a tag `*-v*`, and the environment
+admits only such tags. The trusted publisher of each crate on
+crates.io names this repository, `release.yml` and `release`.
 
 ## Working with Tessera
 

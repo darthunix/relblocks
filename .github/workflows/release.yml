@@ -1,0 +1,114 @@
+# A release of one crate, on a tag <crate>-v<version> the maintainer
+# pushes (CONTRIBUTING.md, "Versions and releases"). The tag must name a
+# crate of the workspace and its manifest's version, and point to a
+# commit of main on which CI passed. The crate must build from its
+# packed files, relspill and relkernels with the lowest relhash they
+# accept, and relhash and relspill must have been fuzzed on the commit
+# for an hour a target. Then the crate goes to crates.io through trusted
+# publishing, in the protected environment release. No token of
+# crates.io is kept in the repository: the one the publishing uses lives
+# for its job, which compiles nothing, so that no dependency's code runs
+# beside it.
+name: Release
+
+on:
+  push:
+    tags: ['*-v*']
+
+permissions: {}
+
+# With pipefail, which the shell a step gets unasked does without.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: The tag, its commit and its checks
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      crate: ${{ steps.tag.outputs.crate }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - id: tag
+        name: The tag names a crate and its manifest's version
+        run: |
+          crate=${GITHUB_REF_NAME%%-v*}
+          case "$crate" in
+            relhash|relspill|relkernels) ;;
+            *) echo "::error::the tag $GITHUB_REF_NAME names no crate of the workspace"; exit 1 ;;
+          esac
+          version=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -r --arg crate "$crate" '.packages[] | select(.name == $crate) | .version')
+          if [ "$GITHUB_REF_NAME" != "$crate-v$version" ]; then
+            echo "::error::the tag $GITHUB_REF_NAME does not name the manifest's version $version"
+            exit 1
+          fi
+          echo "crate=$crate" >> "$GITHUB_OUTPUT"
+      - name: The tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not a commit of main"
+            exit 1
+          fi
+      # The run of CI that a push to main started on this very commit.
+      - name: CI passed on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count)
+          if ! [ "$passed" -ge 1 ]; then
+            echo "::error::CI has not passed on $GITHUB_SHA; rerun this workflow once it has"
+            exit 1
+          fi
+      - name: The crate builds from its packed files
+        env:
+          CRATE: ${{ steps.tag.outputs.crate }}
+        run: cargo publish --dry-run --locked -p "$CRATE"
+      - name: The crate builds with the lowest relhash it accepts
+        if: steps.tag.outputs.crate != 'relhash'
+        env:
+          CRATE: ${{ steps.tag.outputs.crate }}
+        run: .github/scripts/check-lowest-relhash.sh "$CRATE"
+      # Last, as it takes hours to make good. A run by hand names its
+      # seconds a target in its title (fuzz.yml), and covers the targets
+      # of both crates.
+      - name: An hour of fuzzing a target passed on the tagged commit
+        if: steps.tag.outputs.crate != 'relkernels'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          longest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/fuzz.yml/runs?head_sha=$GITHUB_SHA&event=workflow_dispatch&status=success&per_page=100" \
+            --jq '[.workflow_runs[].display_title | capture("^Fuzz, (?<s>[0-9]+) s a target$").s | tonumber] | max // 0')
+          if ! [ "$longest" -ge 3600 ]; then
+            echo "::error::the longest run of fuzz.yml by hand that passed on $GITHUB_SHA took $longest s a target, not 3600; rerun this workflow after one that long"
+            exit 1
+          fi
+
+  publish:
+    name: Publish to crates.io
+    needs: check
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      # The job before built the package.
+      - name: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          CRATE: ${{ needs.check.outputs.crate }}
+        run: cargo publish --locked --no-verify -p "$CRATE"
