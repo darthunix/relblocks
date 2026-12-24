@@ -2,7 +2,7 @@
 name = "relkernels"
 # SemVer: before 1.0 a break raises the second number, any other
 # change the third (CONTRIBUTING.md, "Versions and releases").
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -16,7 +16,7 @@ publish = true
 [dependencies]
 anyhow.workspace = true
 memchr.workspace = true
-relhash = { path = "../relhash", version = "0.1.0", default-features = false }
+relhash = { path = "../relhash", version = "0.1.1", default-features = false }
 
 [dev-dependencies]
 proptest.workspace = true

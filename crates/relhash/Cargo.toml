@@ -2,7 +2,7 @@
 name = "relhash"
 # SemVer: before 1.0 a break raises the second number, any other
 # change the third (CONTRIBUTING.md, "Versions and releases").
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
