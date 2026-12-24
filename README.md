@@ -30,8 +30,7 @@ batch execution for PostgreSQL, and depend on nothing of it.
 
 ## Using them
 
-Once a crate is released on crates.io, as its changelog says, a
-project takes it so:
+A project takes the crates from crates.io:
 
 ```toml
 [dependencies]
