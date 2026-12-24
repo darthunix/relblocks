@@ -2,7 +2,7 @@
 name = "relspill"
 # SemVer: before 1.0 a break raises the second number, any other
 # change the third (CONTRIBUTING.md, "Versions and releases").
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -21,7 +21,7 @@ default = ["alloc"]
 alloc = []
 
 [dependencies]
-relhash = { path = "../relhash", version = "0.1.0", default-features = false }
+relhash = { path = "../relhash", version = "0.2.0", default-features = false }
 
 [dev-dependencies]
 anyhow.workspace = true
